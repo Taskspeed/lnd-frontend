@@ -69,7 +69,13 @@ module.exports = configure(function (/* ctx */) {
       // polyfillModulePreload: true,
       // distDir
 
-      // extendViteConf (viteConf) {},
+    extendViteConf(viteConf) {
+            viteConf.optimizeDeps = viteConf.optimizeDeps || {};
+            viteConf.optimizeDeps.exclude = [
+                ...(viteConf.optimizeDeps.exclude || []),
+                "pdfjs-dist",
+            ];
+    },
       // viteVuePluginOptions: {},
 
       // vitePlugins: [

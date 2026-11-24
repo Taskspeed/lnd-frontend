@@ -175,40 +175,46 @@
                   </q-td>
                 </template>
 
-                <template #body-cell-morning="props">
-                  <q-td :props="props">
-                    <div class="qs-time-cell">
-                      <span class="qs-time-scheduled">{{ props.row.scheduled.morning_in }} – {{
-                        props.row.scheduled.morning_out }}</span>
-                      <span v-if="props.row.actual" class="qs-time-actual">
-                        {{ props.row.actual.morning_in }} – {{ props.row.actual.morning_out }}
-                      </span>
-                      <span v-else class="qs-time-actual qs-time-none">—</span>
-                    </div>
-                  </q-td>
-                </template>
+               <template #body-cell-morning="props">
+            <q-td :props="props">
+              <div class="qs-time-cell">
+                <span class="qs-time-scheduled">{{ props.row.scheduled.morning_in }} – {{
+                  props.row.scheduled.morning_out }}</span>
+                <span v-if="props.row.actual" class="qs-time-actual">
+                  <span :class="{ 'qs-time-late': props.row.is_late_morning }">
+                    {{ props.row.actual.morning_in ?? '—' }}
+                  </span>
+                  – {{ props.row.actual.morning_out ?? '—' }}
+                </span>
+                <span v-else class="qs-time-actual qs-time-none">—</span>
+              </div>
+            </q-td>
+          </template>
 
-                <template #body-cell-afternoon="props">
-                  <q-td :props="props">
-                    <div class="qs-time-cell">
-                      <span class="qs-time-scheduled">{{ props.row.scheduled.afternoon_in }} – {{
-                        props.row.scheduled.afternoon_out }}</span>
-                      <span v-if="props.row.actual" class="qs-time-actual">
-                        {{ props.row.actual.afternoon_in }} – {{ props.row.actual.afternoon_out }}
-                      </span>
-                      <span v-else class="qs-time-actual qs-time-none">—</span>
-                    </div>
-                  </q-td>
-                </template>
+           <template #body-cell-afternoon="props">
+        <q-td :props="props">
+          <div class="qs-time-cell">
+            <span class="qs-time-scheduled">{{ props.row.scheduled.afternoon_in }} – {{
+              props.row.scheduled.afternoon_out }}</span>
+            <span v-if="props.row.actual" class="qs-time-actual">
+              <span :class="{ 'qs-time-late': props.row.is_late_afternoon }">
+                {{ props.row.actual.afternoon_in ?? '—' }}
+              </span>
+              – {{ props.row.actual.afternoon_out ?? '—' }}
+            </span>
+            <span v-else class="qs-time-actual qs-time-none">—</span>
+          </div>
+        </q-td>
+      </template>
 
                 <template #body-cell-late="props">
                   <q-td :props="props">
                     <div class="qs-late-cell">
                       <q-badge v-if="props.row.is_late_morning" class="qs-late-pill">
-                        AM +{{ props.row.late_minutes_morning }}m
+                     {{ props.row.late_morning_text}} + AM
                       </q-badge>
                       <q-badge v-if="props.row.is_late_afternoon" class="qs-late-pill">
-                        PM +{{ props.row.late_minutes_afternoon }}m
+                        {{ props.row.late_afternoon_text }} + PM
                       </q-badge>
                       <span
                         v-if="props.row.status === 'present' && !props.row.is_late_morning && !props.row.is_late_afternoon"
@@ -218,14 +224,14 @@
                     </div>
                   </q-td>
                 </template>
-
+<!-- 
                 <template #body-cell-action="props">
                   <q-td :props="props">
                     <q-btn dense unelevated no-caps color="positive" label="Present" class="present-btn"
                       :loading="isPresentLoading(props.row.schedule_date)" :disable="isAnyPresentLoading()"
                       @click.stop="present(props.row)" />
                   </q-td>
-                </template>
+                </template> -->
 
                 <template #no-data>
                   <div class="qs-empty">No attendance records found.</div>
@@ -417,11 +423,11 @@ const submissionColumns = [
 
 const attendanceColumns = [
   { name: 'schedule_date', label: 'Date', field: 'schedule_date', align: 'left' },
-  { name: 'status', label: 'Status', field: 'status', align: 'left' },
+  // { name: 'status', label: 'Status', field: 'status', align: 'left' },
   { name: 'morning', label: 'Morning (Sched / Actual)', field: 'morning', align: 'left' },
   { name: 'afternoon', label: 'Afternoon (Sched / Actual)', field: 'afternoon', align: 'left' },
   { name: 'late', label: 'Status', field: 'late', align: 'center' },
-  { name: 'action', label: 'Action', field: 'action', align: 'center' },
+  // { name: 'action', label: 'Action', field: 'action', align: 'center' },
 ]
 
 async function loadSubmissions() {
@@ -1253,6 +1259,10 @@ onBeforeUnmount(() => {
   margin-top: 16px;
 }
 
+.qs-time-late {
+  color: #c73f3f;
+  font-weight: 700;
+}
 /* para hindi sumikip ang card view sa mas maliit na screen */
 @media (max-width: 1500px) {
   .qs-doc-grid {

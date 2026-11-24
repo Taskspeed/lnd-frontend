@@ -5,7 +5,7 @@
     ====================================================== -->
         <section class="page-header">
             <div>
-                <h5>Certificate</h5>
+                <h5>Certificate1</h5>
                 <p>Employees who have already been issued a certificate.</p>
             </div>
         </section>
@@ -73,7 +73,7 @@ import { defineComponent, onMounted, ref } from "vue";
 import { useCertificationStore } from "src/stores/administrator/certification/certificateStore";
 import EmployeeCertificateModal from "src/components/employee/EmployeeCertificateModal.vue";
 import { useRowLoading } from "src/composables/useRowLoading";
-
+import { useRouter } from "vue-router";
 export default defineComponent({
     name: "EmployeeCertificateReleasePage",
     components: {
@@ -83,7 +83,7 @@ export default defineComponent({
         const certificateStore = useCertificationStore();
         const search = ref("");
         const { isLoading, isAnyLoading, run } = useRowLoading();
-
+const router = useRouter();
         // ---------------------------------------------------------------
         // Table + Server-side Pagination
         // ---------------------------------------------------------------
@@ -137,14 +137,18 @@ export default defineComponent({
         const showEmployeeModal = ref(false);
         const EmployeeInformation = ref({});
 
-        function viewEmployeeListCertification(row) {
-            return run(row.ControlNo, () => {
-                EmployeeInformation.value = row;
-                showEmployeeModal.value = true;
-            });
-        }
+        // function viewEmployeeListCertification(row) {
+        //     return run(row.ControlNo, () => {
+        //         EmployeeInformation.value = row;
+        //         showEmployeeModal.value = true;
+        //     });
+        // }
 
-
+function viewEmployeeListCertification(row) {
+    return run(row.ControlNo, () =>
+        router.push({ name: "employee-profile", params: { control_no: row.ControlNo } })
+    );
+}
 
 
         onMounted(() => {

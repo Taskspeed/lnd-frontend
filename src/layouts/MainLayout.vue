@@ -273,7 +273,17 @@
                   </q-item-section>
                   <q-item-section> Speaker </q-item-section>
                 </q-item>
+
+                  <q-item clickable v-ripple :to="{ name: 'certificate' }" class="nav-item nav-subitem"
+                  active-class="nav-item-active">
+                  <q-item-section avatar>
+                    <q-icon name="person" />
+                  </q-item-section>
+                  <q-item-section> Certification </q-item-section>
+                </q-item>
               </q-expansion-item>
+
+              
 
               <q-item clickable v-ripple :to="{ name: 'reports' }" class="nav-item" active-class="nav-item-active">
                 <q-item-section avatar>

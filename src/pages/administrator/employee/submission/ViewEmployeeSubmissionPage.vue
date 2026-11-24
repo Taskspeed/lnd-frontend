@@ -318,7 +318,9 @@
       </q-card>
     </div>
 
-    <!-- CERTIFICATE PREVIEW DIALOG -->
+    <!-- =====================================================
+         CERTIFICATE PREVIEW DIALOG
+    ====================================================== -->
     <q-dialog v-model="showCertificateModal" @hide="closeCertificatePreview">
       <q-card class="certificate-preview-dialog">
         <q-card-section class="dialog-header">
@@ -329,9 +331,39 @@
         <q-separator />
 
         <q-card-section class="q-pa-none certificate-body">
-          <q-inner-loading :showing="loadingCertificate" color="primary" />
-          <iframe v-if="certificateUrl" :src="certificateUrl" class="certificate-frame"
-            title="Certificate Preview"></iframe>
+          <div class="preview-layout">
+            <!-- LEFT: pumili ng template -->
+            <aside class="template-list">
+              <div class="list-title">Choose template</div>
+
+              <template v-if="templatesLoading">
+                <q-skeleton v-for="n in 3" :key="n" height="110px" class="q-mb-sm" animation="wave" />
+              </template>
+
+              <div v-else-if="!activeTemplates.length" class="empty-box">No active templates.</div>
+
+              <template v-else>
+                <div v-for="t in activeTemplates" :key="t.templateId" class="template-option"
+                  :class="{ 'is-selected': t.templateId === selectedTemplateId }" @click="selectTemplate(t)">
+                  <div class="option-thumb" :style="{ aspectRatio: t.canvasWidth + ' / ' + t.canvasHeight }">
+                    <CertificateThumbnail v-if="t.fileUrl" :url="t.fileUrl" :type="t.backgroundType"
+                      :alt="t.name" />
+                    <q-skeleton v-else square animation="wave" class="skeleton-fill" />
+                  </div>
+                  <div class="option-name" :title="t.name">{{ t.name }}</div>
+                  <q-icon v-if="t.templateId === selectedTemplateId" name="check_circle" class="option-check" />
+                </div>
+              </template>
+            </aside>
+
+            <!-- RIGHT: preview -->
+            <div class="preview-pane">
+              <q-inner-loading :showing="loadingCertificate" color="primary" />
+              <iframe v-if="certificateUrl" :src="certificateUrl" class="certificate-frame"
+                title="Certificate Preview"></iframe>
+              <div v-else-if="!loadingCertificate" class="preview-empty">Select a template to preview.</div>
+            </div>
+          </div>
         </q-card-section>
 
         <q-separator />
@@ -339,7 +371,8 @@
         <q-card-actions align="right" class="dialog-actions">
           <q-btn flat no-caps label="Close" v-close-popup />
           <q-btn unelevated no-caps label="Send Certificate" icon="send" class="send-cert-btn"
-            :loading="sendingCertificate" :disable="!certificateUrl" @click="sendCertificate" />
+            :loading="sendingCertificate" :disable="!certificateUrl || !selectedTemplateId"
+            @click="sendCertificate" />
         </q-card-actions>
       </q-card>
     </q-dialog>
@@ -360,16 +393,19 @@ import { useRowLoading } from "src/composables/useRowLoading";
 import EmployeeInformationModal from "src/components/employee/EmployeeInformationModal.vue";
 import { useEmployeeInformationStore } from "src/stores/administrator/employee/employeeInformationStore";
 import { useCertificationStore } from "src/stores/administrator/certification/certificateStore";
+import CertificateThumbnail from "src/components/certificate/CertificateThumbnail.vue";
+import { useCertificateTemplateStore } from "src/stores/administrator/certification/certificateTemplateStore";
 
 export default defineComponent({
   name: "EventNominatedEmployeePage",
-  components: { LoadingState, EmployeeInformationModal },
+  components: { LoadingState, EmployeeInformationModal, CertificateThumbnail },
 
   setup() {
     const eventStore = useEventStore();
     const employeeSubmissionStore = useEmployeeSubmissionStore();
     const employeeInformationStore = useEmployeeInformationStore();
     const certificationStore = useCertificationStore();
+    const templateStore = useCertificateTemplateStore();
     const route = useRoute();
     const router = useRouter();
     const eventId = route.params.eventId;
@@ -411,7 +447,7 @@ export default defineComponent({
       }))
     );
 
-    // unique na listahan ng lahat ng speakers (kung kailangan sa ibang bahagi)
+    // unique na listahan ng lahat ng speakers
     const speakers = computed(() => {
       const map = new Map();
       scheduleDates.value.forEach((d) =>
@@ -605,54 +641,103 @@ export default defineComponent({
     // CERTIFICATE PREVIEW / SEND
     // ------------------------------------------------------------
     const showCertificateModal = ref(false);
-    const certificateUrl = ref(null);
+    const certificateUrl = ref(null); // may #zoom, para sa iframe
+    let certificateRawUrl = null; // walang #zoom, para sa revoke
     const loadingCertificate = ref(false);
     const previewingRow = ref(null);
     const sendingCertificate = ref(false);
+
+    const templatesLoading = ref(false);
+    const selectedTemplateId = ref(null);
+    const activeTemplates = computed(() => templateStore.templates.filter((t) => t.isActive));
+
+    let previewRequestId = 0; // para hindi ma-overwrite ng lumang response ang bago
+
+    function revokeCertificateUrl() {
+      if (certificateRawUrl) window.URL.revokeObjectURL(certificateRawUrl);
+      certificateRawUrl = null;
+      certificateUrl.value = null;
+    }
+
+    async function loadTemplateOptions() {
+      templatesLoading.value = true;
+      try {
+        if (!templateStore.templates.length) await templateStore.fetchTemplates();
+      } finally {
+        templatesLoading.value = false;
+      }
+
+      // Thumbnails: ginagamit ang cache ng store
+      activeTemplates.value.forEach((t) => templateStore.loadFile(t).catch(() => {}));
+
+      // Piliin ang una kung wala pang pinili (o wala na sa active list ang dating pinili)
+      const stillValid = activeTemplates.value.some((t) => t.templateId === selectedTemplateId.value);
+      if (!stillValid) selectedTemplateId.value = activeTemplates.value[0]?.templateId ?? null;
+    }
+
+    async function loadPreview() {
+      const row = previewingRow.value;
+      if (!row || !selectedTemplateId.value) return;
+
+      const requestId = ++previewRequestId;
+      loadingCertificate.value = true;
+      revokeCertificateUrl();
+
+      const result = await certificationStore.fetchCertificate(
+        row.nominated_employee_id,
+        selectedTemplateId.value
+      );
+
+      if (requestId !== previewRequestId) return; // may mas bago nang request
+
+      loadingCertificate.value = false;
+
+      if (result.success) {
+        certificateRawUrl = window.URL.createObjectURL(
+          new Blob([result.blob], { type: "application/pdf" })
+        );
+        certificateUrl.value = `${certificateRawUrl}#zoom=60`;
+      } else {
+        Swal.fire({
+          title: "Failed",
+          text: result.message || "Unable to preview certificate.",
+          icon: "error",
+          scrollbarPadding: false,
+        });
+      }
+    }
+
+    function selectTemplate(t) {
+      if (t.templateId === selectedTemplateId.value) return;
+      selectedTemplateId.value = t.templateId;
+      loadPreview();
+    }
 
     async function certificatePreview(row) {
       previewingRow.value = row;
       showCertificateModal.value = true;
 
       return runPreview(row.nominated_employee_id, async () => {
-        loadingCertificate.value = true;
-        const result = await certificationStore.fetchCertificate(row.nominated_employee_id);
-
-        loadingCertificate.value = false;
-
-        if (result.success) {
-          const rawUrl = window.URL.createObjectURL(
-            new Blob([result.blob], { type: "application/pdf" })
-          );
-          certificateUrl.value = `${rawUrl}#zoom=60`;
-        } else {
-          showCertificateModal.value = false;
-          Swal.fire({
-            title: "Failed",
-            text: result.message || "Unable to preview certificate.",
-            icon: "error",
-            scrollbarPadding: false,
-          });
-        }
+        await loadTemplateOptions();
+        await loadPreview();
       });
     }
 
     function closeCertificatePreview() {
-      if (certificateUrl.value) {
-        window.URL.revokeObjectURL(certificateUrl.value);
-        certificateUrl.value = null;
-      }
+      previewRequestId++; // ibalewala ang response na nakabinbin pa
+      revokeCertificateUrl();
       previewingRow.value = null;
     }
 
     async function sendCertificate() {
-      if (!previewingRow.value) return;
+      if (!previewingRow.value || !selectedTemplateId.value) return;
 
       const row = previewingRow.value;
+      const template = activeTemplates.value.find((t) => t.templateId === selectedTemplateId.value);
 
       const confirm = await Swal.fire({
-        title: "Certificate",
-        text: `Are you want to send Certificate ${row.full_name}?`,
+        title: "Send Certificate",
+        text: `Send the "${template?.name}" certificate to ${row.full_name}?`,
         icon: "question",
         showCancelButton: true,
         confirmButtonText: "Send",
@@ -667,9 +752,10 @@ export default defineComponent({
       if (!confirm.isConfirmed) return;
 
       sendingCertificate.value = true;
-
-      const result = await certificationStore.sendCertificate(row.nominated_employee_id);
-
+      const result = await certificationStore.sendCertificate(
+        row.nominated_employee_id,
+        selectedTemplateId.value
+      );
       sendingCertificate.value = false;
 
       if (result.success) {
@@ -775,6 +861,12 @@ export default defineComponent({
       sendCertificate,
       sendingCertificate,
       loadingCertificate,
+
+      // template picker
+      templatesLoading,
+      selectedTemplateId,
+      activeTemplates,
+      selectTemplate,
 
       stats,
       filterByCard,
@@ -1604,6 +1696,98 @@ export default defineComponent({
 }
 
 /* =========================================================
+   TEMPLATE PICKER (sa loob ng dialog)
+========================================================= */
+.preview-layout {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  height: 100%;
+}
+
+.template-list {
+  padding: 14px;
+  overflow-y: auto;
+  border-right: 1px solid #edf1ef;
+  background: #fbfcfd;
+}
+
+.list-title {
+  margin-bottom: 10px;
+  color: #8a989e;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.template-option {
+  position: relative;
+  margin-bottom: 10px;
+  padding: 8px;
+  border: 2px solid #e4ebef;
+  border-radius: 10px;
+  background: #ffffff;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.template-option:hover {
+  border-color: #b9dcc7;
+}
+
+.template-option.is-selected {
+  border-color: #18b64d;
+  box-shadow: 0 0 0 2px rgba(24, 182, 77, 0.15);
+}
+
+.option-thumb {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #eef2f1;
+}
+
+.skeleton-fill {
+  width: 100%;
+  height: 100%;
+}
+
+.option-name {
+  margin-top: 6px;
+  overflow: hidden;
+  color: #19354a;
+  font-size: 11.5px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.option-check {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  color: #18b64d;
+  font-size: 20px;
+  background: #ffffff;
+  border-radius: 50%;
+}
+
+.preview-pane {
+  position: relative;
+  height: 100%;
+  min-width: 0;
+}
+
+.preview-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: #aab5bb;
+  font-size: 12.5px;
+}
+
+/* =========================================================
    RESPONSIVE
 ========================================================= */
 @media (max-width: 900px) {
@@ -1617,7 +1801,6 @@ export default defineComponent({
 }
 
 @media (max-width: 760px) {
-
   .office-grid,
   .speaker-list {
     grid-template-columns: minmax(0, 1fr);
@@ -1629,6 +1812,25 @@ export default defineComponent({
 
   .schedule-stepper :deep(.q-stepper__caption) {
     display: none;
+  }
+
+  .preview-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: 150px minmax(0, 1fr);
+  }
+
+  .template-list {
+    display: flex;
+    gap: 10px;
+    border-right: none;
+    border-bottom: 1px solid #edf1ef;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .template-option {
+    flex: 0 0 150px;
+    margin-bottom: 0;
   }
 }
 
@@ -1673,7 +1875,6 @@ export default defineComponent({
 }
 
 @media (max-width: 560px) {
-
   .stat-grid,
   .detail-grid {
     grid-template-columns: minmax(0, 1fr);

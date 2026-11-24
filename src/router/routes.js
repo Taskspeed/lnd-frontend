@@ -79,6 +79,14 @@ const routes = [
         meta: { requiresAuth: true, roles: ["hr_admin"] },
       },
 
+      
+      {
+          path: 'certification/employee/:control_no',
+     name: 'employee-profile',
+        component: () =>
+          import("pages/administrator/certification/EmployeeCertificateHistoryPage.vue"),
+        meta: { requiresAuth: true, roles: ["hr_admin"] },
+      },
       {
         path: "library",
         name: "library",
@@ -129,6 +137,25 @@ const routes = [
         component: () => import("pages/library/event/SpeakerPage.vue"),
         meta: { requiresAuth: true, roles: ["hr_admin"] },
       },
+         {
+        path: "certificate",
+        name: "certificate",
+        component: () => import("pages/library/event/CertificatePage.vue"),
+        meta: { requiresAuth: true, roles: ["hr_admin"] },
+      },
+            {
+        path: "certificate/upload",
+        name: "certificate-template-upload",
+        component: () => import("pages/library/event/CertificateUploadPage.vue"),
+        meta: { requiresAuth: true, roles: ["hr_admin"] },
+      },
+      {
+        path: "certificate/:id/designer",
+        name: "certificate-template-designer",
+        component: () => import("pages/library/event/CertificateDesignerPage.vue"),
+        meta: { requiresAuth: true, roles: ["hr_admin"] },
+      },
+   
       {
         path: "reports",
         name: "reports",
@@ -147,6 +174,7 @@ const routes = [
         component: () => import("pages/administrator/BpmPage.vue"),
         meta: { requiresAuth: true, roles: ["hr_admin"] },
       },
+      
       {
         path: "",
         redirect: "dashboard",

@@ -34,7 +34,7 @@ export const employee_update_form_submission= (nominatedEmployeeId,payload) => {
 
 
 export const employee_attendance = (nominatedEmployeeId) => {
-  return api.get(`event/employee/attendance/employee/${nominatedEmployeeId}`);
+  return api.get(`event/employee/attendance/data/${nominatedEmployeeId}`);
 };
 
 
