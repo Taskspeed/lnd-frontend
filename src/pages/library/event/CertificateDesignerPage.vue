@@ -14,13 +14,14 @@
 
             <div class="header-actions">
                 <q-btn flat no-caps icon="arrow_back" label="Back to Library" class="back-btn" @click="goBack" />
-                <q-btn outline no-caps icon="text_fields" label="Import Text" class="outline-btn"
-                    @click="template.backgroundType === 'pdf' ? importPdfText() : importImageText()" />
+                <!-- <q-btn outline no-caps icon="text_fields" label="Import Text" class="outline-btn"
+                    @click="template.backgroundType === 'pdf' ? importPdfText() : importImageText()" /> -->
                 <q-btn :outline="!previewMode" :unelevated="previewMode" no-caps icon="visibility"
                     :label="previewMode ? 'Exit Preview' : 'Preview Sample Data'" class="outline-btn"
                     @click="togglePreview" />
 
-                <q-btn unelevated no-caps icon="save" label="Save Design" class="save-btn" @click="saveDesign" />
+                <q-btn unelevated no-caps icon="save" label="Save Design" class="save-btn"
+                    :loading="isSaveLoading('save')" :disable="isSaveLoading('save')" @click="saveDesign" />
             </div>
         </section>
 
@@ -51,7 +52,7 @@
                         <div class="var-token">Kahit anong text</div>
                     </div>
                 </div> -->
-<!-- 
+                <!-- 
                 <q-banner dense rounded class="note-banner">
                     Ang text na nasa mismong file (PDF/image) ay hindi ma-e-edit. Maglagay ng text box sa ibabaw
                     nito, at gamitin ang <b>Fill background</b> para matakpan ang lumang text.
@@ -94,8 +95,8 @@
                 </div>
 
                 <template v-else>
-                    <q-input v-model="selected.text" outlined dense type="textarea" autogrow label="Text"
-                        class="field" readonly />
+                    <q-input v-model="selected.text" outlined dense type="textarea" autogrow label="Text" class="field"
+                        readonly />
 
                     <div class="insert-row">
                         <span class="hint-inline">Insert:</span>
@@ -158,9 +159,8 @@ import { defineComponent, computed, onMounted, onBeforeUnmount, reactive, ref, n
 import { useRoute, useRouter } from "vue-router";
 import { useQuasar } from "quasar";
 import { pdfjsLib } from "src/utils/pdfjs";
-
 import { useCertificateTemplateStore } from "src/stores/administrator/certification/certificateTemplateStore";
-import { useCertificateDesignStore } from "src/stores/administrator/certification/certificateDesignStore";
+import { useRowLoading } from "src/composables/useRowLoading";
 
 const VARIABLES = [
     {
@@ -216,11 +216,11 @@ export default defineComponent({
         const $q = useQuasar();
         const route = useRoute();
         const router = useRouter();
-        const store = useCertificateTemplateStore();
-        const designStore = useCertificateDesignStore();
+        const certificateTemplateStore = useCertificateTemplateStore();
+        const { isLoading: isSaveLoading, run: runSave } = useRowLoading();
 
         const isDraft = ref(route.params.id === "new");
-        const template = ref(store.getTemplate(route.params.id));
+        const template = ref(certificateTemplateStore.getTemplate(route.params.id));
 
         const design = reactive({
             elements: JSON.parse(JSON.stringify(template.value?.designConfig?.elements || [])),
@@ -452,139 +452,8 @@ export default defineComponent({
             }
         }
 
-        // ---------------------------------------------------------------
-        // Import text (image / OCR)
-        // ---------------------------------------------------------------
-        async function importImageText() {
-            if (template.value.backgroundType !== "image") {
-                notify("error", "Para lang ito sa image. Gamitin ang Import PDF Text para sa PDF.");
-                return;
-            }
 
-            try {
-                const img = new Image();
-                img.crossOrigin = "anonymous";
-                img.src = template.value.fileUrl;
-                await img.decode();
 
-                const f = cw.value / img.naturalWidth;
-
-                const off = document.createElement("canvas");
-                off.width = img.naturalWidth;
-                off.height = img.naturalHeight;
-                const ctx = off.getContext("2d");
-                ctx.drawImage(img, 0, 0);
-
-                const toHex = (d) => "#" + [d[0], d[1], d[2]].map((n) => n.toString(16).padStart(2, "0")).join("");
-                const sample = (px, py) => {
-                    const x = Math.max(0, Math.min(off.width - 1, Math.round(px)));
-                    const y = Math.max(0, Math.min(off.height - 1, Math.round(py)));
-                    return toHex(ctx.getImageData(x, y, 1, 1).data);
-                };
-
-                const { createWorker } = await import("tesseract.js");
-                const worker = await createWorker("eng");
-                const { data } = await worker.recognize(template.value.fileUrl, {}, { blocks: true });
-                await worker.terminate();
-
-                const lines = (data.blocks || []).flatMap((b) =>
-                    (b.paragraphs || []).flatMap((p) => p.lines || [])
-                );
-
-                lines.forEach((line) => {
-                    const text = line.text.trim();
-                    if (!text || line.confidence < 50) return;
-
-                    const { x0, y0, x1, y1 } = line.bbox;
-                    const h = y1 - y0;
-
-                    design.elements.push({
-                        id: newId(),
-                        text,
-                        x: Math.round(x0 * f) - 2,
-                        y: Math.round(y0 * f) - 2,
-                        width: Math.round((x1 - x0) * f) + 8,
-                        fontSize: Math.max(8, Math.round(h * f * 0.8)),
-                        fontFamily: "Arial",
-                        color: "#000000",
-                        bold: false,
-                        italic: false,
-                        align: "left",
-                        bgColor: sample(x0 - 4, y0 + h / 2),
-                    });
-                });
-
-                notify("success", "Text imported. I-edit mo na lang ang mali.");
-            } catch (e) {
-                console.error("importImageText failed:", e);
-                notify("error", "Could not read text from the image: " + (e?.message || e));
-            }
-        }
-
-        // ---------------------------------------------------------------
-        // Import text (PDF)
-        // ---------------------------------------------------------------
-        async function importPdfText() {
-            if (template.value.backgroundType !== "pdf") {
-                notify("error", "Available lang ito sa PDF. Ang image ay walang text na mababasa.");
-                return;
-            }
-
-            try {
-                const task = pdfjsLib.getDocument({ url: template.value.fileUrl });
-                const pdf = await task.promise;
-                const page = await pdf.getPage(1);
-                const vp = page.getViewport({ scale: 1 });
-                const content = await page.getTextContent();
-                task.destroy();
-
-                const lines = [];
-                for (const item of content.items) {
-                    if (!item.str) continue;
-
-                    const tx = pdfjsLib.Util.transform(vp.transform, item.transform);
-                    const size = Math.hypot(tx[2], tx[3]);
-                    const x = tx[4];
-                    const baseY = tx[5];
-
-                    let line = lines.find((l) => Math.abs(l.baseY - baseY) < 3);
-                    if (!line) {
-                        line = { baseY, size, parts: [] };
-                        lines.push(line);
-                    }
-                    line.size = Math.max(line.size, size);
-                    line.parts.push({ x, end: x + item.width, str: item.str });
-                }
-
-                lines.forEach((line) => {
-                    line.parts.sort((a, b) => a.x - b.x);
-                    const text = line.parts.map((p) => p.str).join("").trim();
-                    if (!text) return;
-
-                    const minX = line.parts[0].x;
-                    const maxX = Math.max(...line.parts.map((p) => p.end));
-
-                    design.elements.push({
-                        id: newId(),
-                        text,
-                        x: Math.round(minX - 2),
-                        y: Math.round(line.baseY - line.size * 0.95),
-                        width: Math.round(maxX - minX + 8),
-                        fontSize: Math.round(line.size),
-                        fontFamily: "Arial",
-                        color: "#000000",
-                        bold: false,
-                        italic: false,
-                        align: "left",
-                        bgColor: "#ffffff",
-                    });
-                });
-
-                notify("success", "Text imported. Pwede mo na itong i-edit.");
-            } catch (e) {
-                notify("error", "Could not read text from the PDF.");
-            }
-        }
 
         // ---------------------------------------------------------------
         // Save / navigation
@@ -596,10 +465,14 @@ export default defineComponent({
                 elements: JSON.parse(JSON.stringify(design.elements)),
             };
 
-            const result = await designStore.saveDesign(
-                designConfig,
-                isDraft.value ? null : template.value.templateId
+            const result = await runSave("save", () =>
+                certificateTemplateStore.saveDesign(
+                    designConfig,
+                    isDraft.value ? null : template.value.templateId
+                )
             );
+
+            if (!result) return; // may tumatakbo pang save
 
             notify(result.success ? "success" : "error", result.message);
 
@@ -626,15 +499,15 @@ export default defineComponent({
         // Lifecycle
         // ---------------------------------------------------------------
         onMounted(async () => {
-            // Existing template: kunin sa API kung wala pa sa store (hal. nag-refresh)
+            // Existing template: kunin sa API kung wala pa sa certificateTemplateStore (hal. nag-refresh)
             if (!isDraft.value) {
-                if (!store.templates.length) await store.fetchTemplates();
+                if (!certificateTemplateStore.templates.length) await certificateTemplateStore.fetchTemplates();
 
-                template.value = store.getTemplate(route.params.id);
+                template.value = certificateTemplateStore.getTemplate(route.params.id);
 
                 if (template.value) {
                     try {
-                        await store.loadFile(template.value);
+                        await certificateTemplateStore.loadFile(template.value);
                     } catch (e) {
                         notify("error", "Could not load the certificate file.");
                     }
@@ -672,7 +545,7 @@ export default defineComponent({
             resizeObserver?.disconnect();
             window.removeEventListener("keydown", onKeydown);
 
-            if (isDraft.value) store.discardDraft();
+            if (isDraft.value) certificateTemplateStore.discardDraft();
         });
 
         return {
@@ -705,8 +578,7 @@ export default defineComponent({
             saveDesign,
             togglePreview,
             goBack,
-            importPdfText,
-            importImageText,
+            isSaveLoading,
         };
     },
 });

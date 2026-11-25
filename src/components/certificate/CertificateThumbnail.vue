@@ -17,7 +17,6 @@
         </div>
     </div>
 </template>
-
 <script>
 import { defineComponent, ref, watch, onMounted, onBeforeUnmount } from "vue";
 import { pdfjsLib } from "src/utils/pdfjs";
@@ -29,7 +28,7 @@ export default defineComponent({
         url: { type: String, default: null },
         type: { type: String, default: "image" }, // image | pdf
         alt: { type: String, default: "Certificate template" },
-        renderWidth: { type: Number, default: 520 }, // lapad (px) ng pagre-render ng PDF page
+        renderWidth: { type: Number, default: 520 },
     },
 
     setup(props) {
@@ -37,8 +36,19 @@ export default defineComponent({
         const loading = ref(false);
         const failed = ref(false);
 
-        let pdfDoc = null;
-        let renderToken = 0; // pang-cancel ng lumang render kapag nagbago ang url
+        let loadingTask = null; // may destroy()
+        let renderToken = 0;
+
+        function cleanup() {
+            if (loadingTask) {
+                try {
+                    loadingTask.destroy();
+                } catch (_) {
+                    // ignore
+                }
+                loadingTask = null;
+            }
+        }
 
         async function renderPdf() {
             if (props.type !== "pdf" || !props.url) return;
@@ -47,14 +57,11 @@ export default defineComponent({
             loading.value = true;
             failed.value = false;
 
-            try {
-                if (pdfDoc) {
-                    pdfDoc.destroy();
-                    pdfDoc = null;
-                }
+            cleanup();
 
-                // dati: pdfjsLib.getDocument({ url: props.url })   <- hindi na-assign, walang .promise
-                pdfDoc = await pdfjsLib.getDocument({ url: props.url }).promise;
+            try {
+                loadingTask = pdfjsLib.getDocument({ url: props.url });
+                const pdfDoc = await loadingTask.promise;
                 const page = await pdfDoc.getPage(1);
 
                 if (token !== renderToken) return;
@@ -68,10 +75,14 @@ export default defineComponent({
                 canvas.width = viewport.width;
                 canvas.height = viewport.height;
 
-                await page.render({
-                    canvasContext: canvas.getContext("2d"),
-                    viewport,
-                }).promise;
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            await page.render({
+                canvasContext: ctx,
+                viewport,
+            }).promise;
             } catch (e) {
                 if (token === renderToken) failed.value = true;
             } finally {
@@ -89,7 +100,7 @@ export default defineComponent({
 
         onBeforeUnmount(() => {
             renderToken++;
-            if (pdfDoc) pdfDoc.destroy();
+            cleanup();
         });
 
         return { canvasRef, loading, failed };
@@ -115,9 +126,9 @@ export default defineComponent({
 
     object-fit: contain;
 
-    background: #ffffff;
-
-    box-shadow: 0 2px 8px rgba(25, 53, 74, 0.18);
+    /* drop-shadow imbes na box-shadow/background: ang anino ay susunod
+       sa mismong page, hindi sa buong kahon */
+    filter: drop-shadow(0 2px 6px rgba(25, 53, 74, 0.25));
 }
 
 .thumb-state {

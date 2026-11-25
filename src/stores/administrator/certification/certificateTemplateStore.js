@@ -1,15 +1,43 @@
 // src/stores/administrator/certification/certificateTemplateStore.js
 import { defineStore } from "pinia";
 import { markRaw } from "vue";
-import { api } from "src/boot/axios";
+
+import {
+  certificate_template_list,
+  certificate_template_file,
+  certificate_template_store,
+  certificate_template_update_design,
+  certificate_template_delete,
+  certificate_template_toggle,
+} from "src/service/certification/certificateTemplateService";
+import { extractError } from "src/utils/extractError";
 
 let nextId = 1;
+
+// Buuin ang multipart payload mula sa draft + design
+function buildTemplateFormData(draft, designConfig) {
+  const fd = new FormData();
+  fd.append("template_name", draft.name);
+  fd.append("description", draft.description);
+  fd.append("orientation", draft.orientation);
+  fd.append("page_size", draft.pageSize);
+  fd.append("canvas_width", draft.canvasWidth);
+  fd.append("canvas_height", draft.canvasHeight);
+  fd.append("background_type", draft.backgroundType);
+  fd.append("file", draft.file);
+  fd.append("design_config", JSON.stringify(designConfig));
+  return fd;
+}
 
 export const useCertificateTemplateStore = defineStore("certificateTemplate", {
   state: () => ({
     templates: [],
     loading: false,
     error: null,
+
+    // Galing sa design store
+    saving: false,
+    lastSavedAt: null,
 
     // File na pinili sa Library, ipapasa sa Upload page
     pendingFile: null,
@@ -90,6 +118,54 @@ export const useCertificateTemplateStore = defineStore("certificateTemplate", {
     },
 
     // ---------------------------------------------------------------
+    // Save design (galing sa design store)
+    // ---------------------------------------------------------------
+    /**
+     * @param {{canvasWidth:number, canvasHeight:number, elements:Array}} designConfig
+     * @param {number|string|null} templateId  null = bagong template (galing sa draft)
+     */
+    async saveDesign(designConfig, templateId = null) {
+      if (this.saving) {
+        return { success: false, message: "Saving is already in progress." };
+      }
+
+      this.saving = true;
+
+      try {
+        // ---------- BAGONG TEMPLATE ----------
+        if (templateId === null) {
+          if (!this.draft) return { success: false, message: "No template to save." };
+
+          const res = await certificate_template_store(
+            buildTemplateFormData(this.draft, designConfig)
+          );
+
+          const serverId = res.data?.data?.certificate_template_id ?? null;
+          const template = this.commitDraft(designConfig, serverId);
+
+          this.lastSavedAt = new Date();
+          return {
+            success: true,
+            message: res.data?.message || "Template saved.",
+            template,
+          };
+        }
+
+        // ---------- EXISTING TEMPLATE ----------
+        const res = await certificate_template_update_design(templateId, designConfig);
+
+        this.updateDesign(templateId, designConfig);
+        this.lastSavedAt = new Date();
+
+        return { success: true, message: res.data?.message || "Design saved." };
+      } catch (e) {
+        return { success: false, message: extractError(e) };
+      } finally {
+        this.saving = false;
+      }
+    },
+
+    // ---------------------------------------------------------------
     // Library (galing sa API)
     // ---------------------------------------------------------------
     async fetchTemplates() {
@@ -97,7 +173,7 @@ export const useCertificateTemplateStore = defineStore("certificateTemplate", {
       this.loading = true;
 
       try {
-        const res = await api.get("certificate-templates");
+        const res = await certificate_template_list();
 
         // Itabi ang mga blob URL na na-load na para hindi ma-reload
         const oldUrls = new Map(this.templates.map((t) => [t.templateId, t.fileUrl]));
@@ -118,7 +194,7 @@ export const useCertificateTemplateStore = defineStore("certificateTemplate", {
           designConfig: t.design_config || { elements: [] },
         }));
       } catch (e) {
-        this.error = e?.response?.data?.message || e.message;
+        this.error = extractError(e);
       } finally {
         this.loading = false;
       }
@@ -128,9 +204,7 @@ export const useCertificateTemplateStore = defineStore("certificateTemplate", {
     async loadFile(template) {
       if (template.fileUrl) return template.fileUrl;
 
-      const res = await api.get(`certificate-templates/${template.templateId}/file`, {
-        responseType: "blob",
-      });
+      const res = await certificate_template_file(template.templateId);
 
       template.fileUrl = URL.createObjectURL(res.data);
       return template.fileUrl;
@@ -141,21 +215,7 @@ export const useCertificateTemplateStore = defineStore("certificateTemplate", {
       return this.templates.find((t) => t.templateId === Number(id)) || null;
     },
 
-    async duplicateTemplate(id) {
-      const source = this.getTemplate(id);
-      if (!source) return { success: false, message: "Template not found." };
 
-      this.templates.unshift({
-        ...JSON.parse(JSON.stringify({ ...source, fileUrl: null })),
-        fileUrl: source.fileUrl,
-        templateId: nextId++,
-        name: `${source.name} (Copy)`,
-        inUse: false,
-        createdAt: new Date().toISOString(),
-      });
-
-      return { success: true, message: "Template duplicated." };
-    },
 
     async toggleActive(id, isActive) {
       const t = this.getTemplate(id);
@@ -179,12 +239,41 @@ export const useCertificateTemplateStore = defineStore("certificateTemplate", {
         };
       }
 
-      this.templates = this.templates.filter((x) => x.templateId !== t.templateId);
+      try {
+        const res = await certificate_template_delete(t.templateId);
 
-      const stillUsed = this.templates.some((x) => x.fileUrl === t.fileUrl);
-      if (!stillUsed && t.fileUrl?.startsWith("blob:")) URL.revokeObjectURL(t.fileUrl);
+        this.templates = this.templates.filter((x) => x.templateId !== t.templateId);
 
-      return { success: true, message: "Template deleted." };
+        // I-revoke lang ang blob URL kapag wala nang ibang template na gumagamit nito
+        const stillUsed = this.templates.some((x) => x.fileUrl === t.fileUrl);
+        if (!stillUsed && t.fileUrl?.startsWith("blob:")) URL.revokeObjectURL(t.fileUrl);
+
+        return { success: true, message: res.data?.message || "Template deleted." };
+      } catch (e) {
+        // Hindi buburahin sa local list kung nag-fail ang backend
+        return { success: false, message: extractError(e) };
+      }
     },
+
+    async toggleActive(id, isActive) {
+      const t = this.getTemplate(id);
+      if (!t) return { success: false, message: "Template not found." };
+
+      try {
+        const res = await certificate_template_toggle(t.templateId, isActive);
+
+        // Saka lang magbabago ang UI kapag nag-success ang backend
+        t.isActive = isActive;
+
+        return {
+          success: true,
+          message:
+            res.data?.message ||
+            (isActive ? "Template activated." : "Template deactivated."),
+        };
+      } catch (e) {
+        return { success: false, message: extractError(e) };
+      }
+},
   },
 });

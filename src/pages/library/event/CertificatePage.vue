@@ -22,7 +22,8 @@
         <!-- =====================================================
          LOADING STATE (skeleton cards)
     ====================================================== -->
-        <div v-if="store.loading && !store.templates.length" class="template-grid">
+        <div v-if="certificateTemplateStore.loading && !certificateTemplateStore.templates.length"
+            class="template-grid">
             <q-card v-for="n in 6" :key="n" flat class="template-card">
                 <div class="thumb-stage skeleton-thumb">
                     <q-skeleton square animation="wave" class="skeleton-fill" />
@@ -43,7 +44,7 @@
         <!-- =====================================================
          EMPTY STATE
     ====================================================== -->
-        <q-card v-else-if="!store.templates.length" flat class="empty-card">
+        <q-card v-else-if="!certificateTemplateStore.templates.length" flat class="empty-card">
             <q-icon name="workspace_premium" size="48px" color="grey-5" />
             <div class="empty-title">No templates yet</div>
             <div class="empty-text">Upload a certificate file to create your first template.</div>
@@ -55,9 +56,8 @@
          TEMPLATE GRID
     ====================================================== -->
         <div v-else class="template-grid">
-            <q-card v-for="t in store.templates" :key="t.templateId" flat class="template-card">
-                <div class="thumb-stage" :style="{ aspectRatio: t.canvasWidth + ' / ' + t.canvasHeight }"
-                    @click="openDesigner(t)">
+            <q-card v-for="t in certificateTemplateStore.templates" :key="t.templateId" flat class="template-card">
+            <div class="thumb-stage" @click="openDesigner(t)">
                     <CertificateThumbnail v-if="t.fileUrl" :url="t.fileUrl" :type="t.backgroundType" :alt="t.name" />
                     <q-skeleton v-else square animation="wave" class="skeleton-fill" />
                 </div>
@@ -66,19 +66,19 @@
                     <div class="card-top">
                         <div class="card-name" :title="t.name">{{ t.name }}</div>
 
-                        <q-btn flat round dense icon="more_vert" size="sm" class="more-btn">
+                    <q-btn flat round dense icon="more_vert" size="sm" class="more-btn"
+                            :loading="isDeleteLoading(t.templateId)"
+                            :disable="isAnyDeleteLoading() || isAnyToggleLoading()">
                             <q-menu auto-close>
                                 <q-list dense style="min-width: 150px">
                                     <q-item clickable @click="openDesigner(t)">
                                         <q-item-section avatar><q-icon name="edit" size="18px" /></q-item-section>
                                         <q-item-section>Edit design</q-item-section>
                                     </q-item>
-                                    <q-item clickable @click="duplicate(t)">
-                                        <q-item-section avatar><q-icon name="content_copy"
-                                                size="18px" /></q-item-section>
-                                        <q-item-section>Duplicate</q-item-section>
-                                    </q-item>
-                                    <q-item clickable class="text-negative" @click="confirmDelete(t)">
+
+                                   <q-item clickable class="text-negative"
+    :disable="isAnyDeleteLoading() || isAnyToggleLoading()"
+    @click="confirmDelete(t)">
                                         <q-item-section avatar><q-icon name="delete" size="18px" /></q-item-section>
                                         <q-item-section>Delete</q-item-section>
                                     </q-item>
@@ -91,10 +91,12 @@
                         {{ t.pageSize }} · {{ t.orientation }} · {{ t.designConfig?.elements?.length || 0 }} text
                     </div>
 
-                    <div class="card-footer">
-                        <q-toggle :model-value="t.isActive" dense size="sm" :label="t.isActive ? 'Active' : 'Inactive'"
-                            @update:model-value="(val) => toggle(t, val)" />
-                    </div>
+                  <div class="card-footer">
+                    <q-toggle :model-value="t.isActive" dense size="sm" :label="t.isActive ? 'Active' : 'Inactive'"
+                        :disable="isAnyToggleLoading() || isAnyDeleteLoading()"
+                        @update:model-value="(val) => toggle(t, val)" />
+                    <q-spinner v-if="isToggleLoading(t.templateId)" size="14px" color="green" class="q-ml-sm" />
+                </div>
                 </div>
             </q-card>
         </div>
@@ -105,9 +107,10 @@
 import { defineComponent, ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { useQuasar } from "quasar";
-
 import { useCertificateTemplateStore } from "src/stores/administrator/certification/certificateTemplateStore";
 import CertificateThumbnail from "src/components/certificate/CertificateThumbnail.vue";
+import Swal from "sweetalert2";
+import { useRowLoading } from "src/composables/useRowLoading";
 
 const ALLOWED_TYPES = ["application/pdf", "image/png", "image/jpeg"];
 
@@ -119,9 +122,10 @@ export default defineComponent({
     setup() {
         const $q = useQuasar();
         const router = useRouter();
-        const store = useCertificateTemplateStore();
-
+        const certificateTemplateStore = useCertificateTemplateStore();
         const fileInput = ref(null);
+        const { isLoading: isToggleLoading, isAnyLoading: isAnyToggleLoading, run: runToggle } = useRowLoading();
+        const { isLoading: isDeleteLoading, isAnyLoading: isAnyDeleteLoading, run: runDelete } = useRowLoading();
 
         function notify(type, message) {
             $q.notify({
@@ -132,7 +136,7 @@ export default defineComponent({
         }
 
         // ---------------------------------------------------------------
-        // Upload: piliin ang file, ipasa sa store, pumunta sa Upload page
+        // Upload: piliin ang file, ipasa sa certificateTemplateStore, pumunta sa Upload page
         // ---------------------------------------------------------------
         function onFilePicked(e) {
             const picked = e.target.files?.[0];
@@ -145,7 +149,7 @@ export default defineComponent({
                 return;
             }
 
-            store.setPendingFile(picked);
+            certificateTemplateStore.setPendingFile(picked);
             router.push({ name: "certificate-template-upload" });
         }
 
@@ -159,53 +163,82 @@ export default defineComponent({
             });
         }
 
-        async function duplicate(t) {
-            const res = await store.duplicateTemplate(t.templateId);
-            notify(res.success ? "success" : "error", res.message);
-        }
+
 
         async function toggle(t, val) {
-            const res = await store.toggleActive(t.templateId, val);
-            if (!res.success) notify("error", res.message);
+            if (isAnyToggleLoading() || isAnyDeleteLoading()) return;
+
+            const res = await runToggle(t.templateId, () =>
+                certificateTemplateStore.toggleActive(t.templateId, val)
+            );
+
+            if (res && !res.success) notify("error", res.message);
         }
 
-        function confirmDelete(t) {
-            $q.dialog({
-                title: "Delete template",
-                message: `Delete "${t.name}"? This cannot be undone.`,
-                cancel: { flat: true, noCaps: true, label: "Cancel" },
-                ok: { color: "negative", noCaps: true, unelevated: true, label: "Delete" },
-                persistent: true,
-            }).onOk(async () => {
-                const res = await store.deleteTemplate(t.templateId);
-                notify(res.success ? "success" : "error", res.message);
-            });
-        }
+       async function confirmDelete(t) {
+    if (isAnyDeleteLoading() || isAnyToggleLoading()) return;
+
+    const result = await Swal.fire({
+        title: "Delete template?",
+        text: `"${t.name}" will be permanently deleted. This cannot be undone.`,
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonText: "Delete",
+        cancelButtonText: "Cancel",
+        confirmButtonColor: "#c73f3f",
+        cancelButtonColor: "#8a989e",
+        reverseButtons: true,
+        focusCancel: true,
+        showLoaderOnConfirm: true,
+        scrollbarPadding: false,
+        heightAuto: false,
+        allowOutsideClick: () => !Swal.isLoading(),
+
+        preConfirm: async () => {
+            const res = await runDelete(t.templateId, () =>
+                certificateTemplateStore.deleteTemplate(t.templateId)
+            );
+
+            if (!res || !res.success) {
+                Swal.showValidationMessage(res?.message || "Please wait, another action is in progress.");
+                return false;
+            }
+            return res;
+        },
+    });
+
+    if (result.isConfirmed) {
+        notify("success", result.value.message);
+    }
+}
 
         // ---------------------------------------------------------------
         // Lifecycle: kunin ang listahan, tapos i-load ang file ng bawat card
         // ---------------------------------------------------------------
         onMounted(async () => {
-            await store.fetchTemplates();
+            await certificateTemplateStore.fetchTemplates();
 
-            if (store.error) {
-                notify("error", store.error);
+            if (certificateTemplateStore.error) {
+                notify("error", certificateTemplateStore.error);
                 return;
             }
 
-            store.templates.forEach((t) => {
-                store.loadFile(t).catch(() => { });
+            certificateTemplateStore.templates.forEach((t) => {
+                certificateTemplateStore.loadFile(t).catch(() => { });
             });
         });
 
         return {
-            store,
+            certificateTemplateStore,
             fileInput,
             onFilePicked,
             openDesigner,
-            duplicate,
             toggle,
             confirmDelete,
+            isToggleLoading,
+    isAnyToggleLoading,
+    isDeleteLoading,
+    isAnyDeleteLoading,
         };
     },
 });
@@ -332,12 +365,14 @@ export default defineComponent({
     width: 100%;
     padding: 12px;
 
+    /* Pare-pareho ang laki ng lahat ng card, anuman ang size ng certificate */
+    aspect-ratio: 4 / 3;
+
     background: #eef2f1;
 
     cursor: pointer;
     box-sizing: border-box;
 }
-
 .card-body {
     padding: 12px 14px 8px;
 }
@@ -389,8 +424,6 @@ export default defineComponent({
 ========================================================= */
 
 .skeleton-thumb {
-    aspect-ratio: 2000 / 1414;
-    /* karaniwang landscape certificate */
     cursor: default;
 }
 

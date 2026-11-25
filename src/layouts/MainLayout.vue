@@ -277,7 +277,7 @@
                   <q-item clickable v-ripple :to="{ name: 'certificate' }" class="nav-item nav-subitem"
                   active-class="nav-item-active">
                   <q-item-section avatar>
-                    <q-icon name="person" />
+                    <q-icon name="description" />
                   </q-item-section>
                   <q-item-section> Certification </q-item-section>
                 </q-item>
