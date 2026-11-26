@@ -387,7 +387,7 @@ import Swal from "sweetalert2";
 import { coreOptions, technicalOptions, leadershipOptions } from "src/constants/competency";
 import { useRowLoading } from "src/composables/useRowLoading";
 import { formatFormDate, parseFormDate } from "src/composables/event/useFormDate";
-import { useAssessmentStore } from "src/stores/event/assessmentStore";
+import { useAssessmentStore } from "src/stores/event/assessment/assessmentStore";
 
 export default defineComponent({
   name: "EventViewPage",
@@ -510,10 +510,10 @@ export default defineComponent({
         .filter((i) => i.form)
         .map((i) => ({
           id: i.form.assessmentId ?? null, // existing = may id, bago = null
-           description: i.form.description,
-            title: i.form.title,
-            passing_score: i.form.passing_score,
-            questions: i.form.questions,
+          description: i.form.description,
+          title: i.form.title,
+          passing_score: i.form.passing_score,
+          questions: i.form.questions,
         }))
     );
 

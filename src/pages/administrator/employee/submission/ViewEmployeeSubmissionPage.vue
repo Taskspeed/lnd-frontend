@@ -185,6 +185,23 @@
                 Select an office with participants to filter the table below.
               </div>
             </q-step>
+
+              <!-- ASSESSMENT -->
+        <!-- ASSESSMENT -->
+<q-step name="assessment" title="Assessment" caption="Pre and post test" icon="quiz">
+  <div v-for="item in assessmentItems" :key="item.assessmentId" class="assessment-item">
+  <div class="assessment-info">
+    <span class="assessment-title">{{ item.title }}</span>
+    <span class="assessment-desc">{{ show(item.description) }}</span>
+    <span class="assessment-meta">Passing score: {{ show(item.passing_score) }}</span>
+  </div>
+
+  <div class="assessment-actions">
+    <q-btn outline dense no-caps  label="Result" class="result-btn"
+      @click="viewResult(item)" />
+  </div>
+</div>
+</q-step>
           </q-stepper>
         </q-expansion-item>
       </q-card>
@@ -379,6 +396,8 @@
 
     <EmployeeInformationModal v-model="showEmployeeModal" :employee-data="EmployeeInformation"
       :loading="loadingEmployeeInfo" @view-submission="handleViewSubmission" />
+
+      <AssessmentResultModal v-model="showResultModal" :assessment="selectedAssessment" />
   </q-page>
 </template>
 
@@ -395,10 +414,11 @@ import { useEmployeeInformationStore } from "src/stores/administrator/employee/e
 import { useCertificationStore } from "src/stores/administrator/certification/certificateStore";
 import CertificateThumbnail from "src/components/certificate/CertificateThumbnail.vue";
 import { useCertificateTemplateStore } from "src/stores/administrator/certification/certificateTemplateStore";
+import AssessmentResultModal from "src/components/assessment/assessmentResultModal.vue";
 
 export default defineComponent({
   name: "EventNominatedEmployeePage",
-  components: { LoadingState, EmployeeInformationModal, CertificateThumbnail },
+components: { LoadingState, EmployeeInformationModal, CertificateThumbnail, AssessmentResultModal },
 
   setup() {
     const eventStore = useEventStore();
@@ -474,7 +494,7 @@ export default defineComponent({
     function labelize(key) {
       return key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
     }
-
+const assessmentItems = computed(() => schedule.value.assessments || []);
     const competencyGroups = computed(() => {
       const groups = [
         { key: "event_core", label: "Core Competencies", color: "core" },
@@ -802,6 +822,14 @@ export default defineComponent({
       await viewEmployeeInformation(row ?? { nominated_employee_id: nominatedId });
     }
 
+    const showResultModal = ref(false);
+    const selectedAssessment = ref(null);
+
+    function viewResult(item) {
+      selectedAssessment.value = item;
+      showResultModal.value = true;
+    }
+
     watch(() => route.query.nominated_employee_id, openFromNotification);
 
     onMounted(() => {
@@ -870,6 +898,11 @@ export default defineComponent({
 
       stats,
       filterByCard,
+      assessmentItems,
+ 
+    showResultModal,
+    selectedAssessment,
+    viewResult,
     };
   },
 });
@@ -1805,6 +1838,9 @@ export default defineComponent({
   .speaker-list {
     grid-template-columns: minmax(0, 1fr);
   }
+    .assessment-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 
   .schedule-stepper :deep(.q-stepper__tab) {
     padding: 12px 10px;
@@ -1879,5 +1915,64 @@ export default defineComponent({
   .detail-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+/* =========================================================
+   ASSESSMENT
+========================================================= */
+.assessment-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.assessment-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #e9eef2;
+  border-radius: 10px;
+  background: #fbfcfd;
+  margin-top: 10px;
+}
+
+.assessment-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.assessment-title {
+  color: #19354a;
+  font-size: 13px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.assessment-desc {
+  color: #718089;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.assessment-meta {
+  margin-top: 2px;
+  color: #087c42;
+  font-size: 11px;
+  font-weight: 650;
+}
+.assessment-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
+.result-btn {
+  padding: 0 12px;
+  border-radius: 8px;
+  color: #16a84a;
+  font-size: 11px;
 }
 </style>

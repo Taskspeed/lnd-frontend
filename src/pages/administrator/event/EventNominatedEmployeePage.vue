@@ -19,8 +19,7 @@
             :class="'status-' + String(schedule.computedStatus).toLowerCase()">
             {{ schedule.computedStatus }}
           </span>
-          <q-btn flat dense no-caps icon="arrow_back" label="Back to Events" class="back-btn"
-            @click="$router.back()" />
+          <q-btn flat dense no-caps icon="arrow_back" label="Back to Events" class="back-btn" @click="$router.back()" />
         </div>
       </div>
     </section>
@@ -51,190 +50,191 @@
             </q-item-section>
           </template>
 
-        <q-stepper v-model="tab" flat animated header-nav color="green" class="schedule-stepper">
-          <!-- OVERVIEW -->
-          <q-step name="overview" title="Overview" caption="Event information" icon="event">
-            <div class="field-label">Event</div>
-            <h6 class="event-title-lg">{{ eventInfo.title_name }}</h6>
+          <q-stepper v-model="tab" flat animated header-nav color="green" class="schedule-stepper">
+            <!-- OVERVIEW -->
+            <q-step name="overview" title="Overview" caption="Event information" icon="event">
+              <div class="field-label">Event</div>
+              <h6 class="event-title-lg">{{ eventInfo.title_name }}</h6>
 
-            <div class="detail-grid">
-              <div class="detail-item">
-                <span class="detail-label">Venue</span>
-                <span class="detail-value">{{ show(schedule.venue_name) }}</span>
+              <div class="detail-grid">
+                <div class="detail-item">
+                  <span class="detail-label">Venue</span>
+                  <span class="detail-value">{{ show(schedule.venue_name) }}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">Hours</span>
+                  <span class="detail-value">{{ show(schedule.hours) }}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">Mode</span>
+                  <span class="detail-value">{{ show(schedule.mode_name) }}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">Fee</span>
+                  <span class="detail-value">{{ show(schedule.fee) }}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">Type</span>
+                  <span class="detail-value">{{ show(schedule.type_name) }}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">Category</span>
+                  <span class="detail-value">{{ show(schedule.category_name) }}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">Source</span>
+                  <span class="detail-value">{{ show(schedule.source_name) }}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">Learning type</span>
+                  <span class="detail-value">{{ show(schedule.learning_intervention) }}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">Conducted by</span>
+                  <span class="detail-value">{{ show(schedule.conducted_by) }}</span>
+                </div>
+                <div class="detail-item detail-item-wide">
+                  <span class="detail-label">Qualifications</span>
+                  <span class="detail-value">{{ show(schedule.qualifications) }}</span>
+                </div>
               </div>
-              <div class="detail-item">
-                <span class="detail-label">Hours</span>
-                <span class="detail-value">{{ show(schedule.hours) }}</span>
-              </div>
-              <div class="detail-item">
-                <span class="detail-label">Mode</span>
-                <span class="detail-value">{{ show(schedule.mode_name) }}</span>
-              </div>
-              <div class="detail-item">
-                <span class="detail-label">Fee</span>
-                <span class="detail-value">{{ show(schedule.fee) }}</span>
-              </div>
-              <div class="detail-item">
-                <span class="detail-label">Type</span>
-                <span class="detail-value">{{ show(schedule.type_name) }}</span>
-              </div>
-              <div class="detail-item">
-                <span class="detail-label">Category</span>
-                <span class="detail-value">{{ show(schedule.category_name) }}</span>
-              </div>
-              <div class="detail-item">
-                <span class="detail-label">Source</span>
-                <span class="detail-value">{{ show(schedule.source_name) }}</span>
-              </div>
-              <div class="detail-item">
-                <span class="detail-label">Learning type</span>
-                <span class="detail-value">{{ show(schedule.learning_intervention) }}</span>
-              </div>
-              <div class="detail-item">
-                <span class="detail-label">Conducted by</span>
-                <span class="detail-value">{{ show(schedule.conducted_by) }}</span>
-              </div>
-              <div class="detail-item detail-item-wide">
-                <span class="detail-label">Qualifications</span>
-                <span class="detail-value">{{ show(schedule.qualifications) }}</span>
-              </div>
-            </div>
 
-            <template v-if="competencyGroups.length">
-              <div class="field-label field-label-spaced">Competencies</div>
-              <div class="competency-groups">
-                <div v-for="group in competencyGroups" :key="group.key" class="competency-group-block"
-                  :class="'competency-' + group.color">
-                  <div class="competency-group-title">{{ group.label }}</div>
-                  <div class="tag-row">
-                    <span v-for="(item, i) in group.items" :key="i" class="tag">{{ item }}</span>
+              <template v-if="competencyGroups.length">
+                <div class="field-label field-label-spaced">Competencies</div>
+                <div class="competency-groups">
+                  <div v-for="group in competencyGroups" :key="group.key" class="competency-group-block"
+                    :class="'competency-' + group.color">
+                    <div class="competency-group-title">{{ group.label }}</div>
+                    <div class="tag-row">
+                      <span v-for="(item, i) in group.items" :key="i" class="tag">{{ item }}</span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </template>
-          </q-step>
+              </template>
+            </q-step>
 
-          <!-- DATES & SPEAKERS -->
-          <q-step name="dates" title="Sessions" caption="Dates and speakers" icon="calendar_month">
-            <div class="date-list">
-              <div v-for="d in scheduleDates" :key="d.schedule_date_time_id" class="date-card">
-                <div class="date-card-head">
-                  <div class="date-main">
-                    <q-icon name="event" class="date-icon" />
-                    <strong>{{ d.schedule_date }}</strong>
+            <!-- DATES & SPEAKERS -->
+            <q-step name="dates" title="Sessions" caption="Dates and speakers" icon="calendar_month">
+              <div class="date-list">
+                <div v-for="d in scheduleDates" :key="d.schedule_date_time_id" class="date-card">
+                  <div class="date-card-head">
+                    <div class="date-main">
+                      <q-icon name="event" class="date-icon" />
+                      <strong>{{ d.schedule_date }}</strong>
+                    </div>
+
+                    <q-btn outline dense no-caps icon="print" label="Print Attendance" class="print-btn"
+                      :loading="isAttendanceLoading(d.schedule_date_time_id)" :disable="isAnyAttendanceLoading()"
+                      @click="printAttendance(d)" />
                   </div>
 
-                  <q-btn outline dense no-caps icon="print" label="Print Attendance" class="print-btn"
-                    :loading="isAttendanceLoading(d.schedule_date_time_id)" :disable="isAnyAttendanceLoading()"
-                    @click="printAttendance(d)" />
-                </div>
-
-                <div class="time-row">
-                  <span class="time-chip">
-                    <q-icon name="wb_sunny" size="14px" />
-                    Morning {{ d.morning_in }} – {{ d.morning_out }}
-                  </span>
-                  <span class="time-chip">
-                    <q-icon name="wb_twilight" size="14px" />
-                    Afternoon {{ d.afternoon_in }} – {{ d.afternoon_out }}
-                  </span>
-                </div>
-
-                <div class="speaker-block">
-                  <span class="detail-label">Speakers</span>
-                 <div v-if="d.speakers.length" class="speaker-list">
-  <div v-for="sp in d.speakers" :key="`${d.schedule_date_time_id}-${sp.speaker_id}`" class="speaker-item">
-    <div class="speaker-info">
-      <strong>{{ sp.speaker_name }}</strong>
-      <span class="speaker-meta">
-        {{ [sp.position, sp.agency].filter(Boolean).join(", ") || "—" }}
-      </span>
-    </div>
-
-    <q-btn flat round dense icon="visibility" class="action-view"
-      @click="viewSpeaker(sp.speaker_id)">
-      <q-tooltip>View Speaker</q-tooltip>
-    </q-btn>
-  </div>
-</div>
-<span v-else class="muted-text">No speaker assigned</span>
-                </div>
-              </div>
-
-              <div v-if="!scheduleDates.length" class="empty-box">No schedule dates.</div>
-            </div>
-          </q-step>
-
-          <!-- OFFICES -->
-          <q-step name="offices" title="Offices" caption="Participating offices" icon="domain">
-            <div class="step-head">
-              <div>
-                <div class="step-title">Participating offices</div>
-                <div class="step-sub">
-                  {{ officeList.length }} office{{ officeList.length === 1 ? "" : "s" }}
-                </div>
-              </div>
-
-              <q-btn outline dense no-caps icon="print" label="Print Nomination" class="print-btn"
-                :loading="isNominationLoading('nomination')" :disable="isAnyNominationLoading()"
-                @click="printNomination" />
-            </div>
-
-            <div v-if="officeList.length" class="office-grid">
-              <div v-for="o in officeList" :key="o.id" class="office-item" :class="{
-                'has-nominees': o.nominees > 0,
-                'is-full': o.isFull,
-                'is-clickable': o.nominees > 0,
-                'is-active': selectedOffice === o.name,
-              }" @click="o.nominees > 0 && toggleOffice(o.name)">
-                <span class="office-dot"></span>
-                <div class="office-main">
-                  <span class="office-name">{{ o.name }}</span>
-                  <div class="office-stats">
-                    <span class="office-pill pill-attendees">
-                      <span class="pill-label">No. of Attendees</span>
-                      <span class="pill-value">{{ o.attendees ?? "—" }}</span>
+                  <div class="time-row">
+                    <span class="time-chip">
+                      <q-icon name="wb_sunny" size="14px" />
+                      Morning {{ d.morning_in }} – {{ d.morning_out }}
                     </span>
-                    <span class="office-pill pill-nominees">
-                      <span class="pill-label">Nominees</span>
-                      <span class="pill-value">{{ o.nominees }}</span>
+                    <span class="time-chip">
+                      <q-icon name="wb_twilight" size="14px" />
+                      Afternoon {{ d.afternoon_in }} – {{ d.afternoon_out }}
                     </span>
                   </div>
+
+                  <div class="speaker-block">
+                    <span class="detail-label">Speakers</span>
+                    <div v-if="d.speakers.length" class="speaker-list">
+                      <div v-for="sp in d.speakers" :key="`${d.schedule_date_time_id}-${sp.speaker_id}`"
+                        class="speaker-item">
+                        <div class="speaker-info">
+                          <strong>{{ sp.speaker_name }}</strong>
+                          <span class="speaker-meta">
+                            {{ [sp.position, sp.agency].filter(Boolean).join(", ") || "—" }}
+                          </span>
+                        </div>
+
+                        <q-btn flat round dense icon="visibility" class="action-view"
+                          @click="viewSpeaker(sp.speaker_id)">
+                          <q-tooltip>View Speaker</q-tooltip>
+                        </q-btn>
+                      </div>
+                    </div>
+                    <span v-else class="muted-text">No speaker assigned</span>
+                  </div>
+                </div>
+
+                <div v-if="!scheduleDates.length" class="empty-box">No schedule dates.</div>
+              </div>
+            </q-step>
+
+            <!-- OFFICES -->
+            <q-step name="offices" title="Offices" caption="Participating offices" icon="domain">
+              <div class="step-head">
+                <div>
+                  <div class="step-title">Participating offices</div>
+                  <div class="step-sub">
+                    {{ officeList.length }} office{{ officeList.length === 1 ? "" : "s" }}
+                  </div>
+                </div>
+
+                <q-btn outline dense no-caps icon="print" label="Print Nomination" class="print-btn"
+                  :loading="isNominationLoading('nomination')" :disable="isAnyNominationLoading()"
+                  @click="printNomination" />
+              </div>
+
+              <div v-if="officeList.length" class="office-grid">
+                <div v-for="o in officeList" :key="o.id" class="office-item" :class="{
+                  'has-nominees': o.nominees > 0,
+                  'is-full': o.isFull,
+                  'is-clickable': o.nominees > 0,
+                  'is-active': selectedOffice === o.name,
+                }" @click="o.nominees > 0 && toggleOffice(o.name)">
+                  <span class="office-dot"></span>
+                  <div class="office-main">
+                    <span class="office-name">{{ o.name }}</span>
+                    <div class="office-stats">
+                      <span class="office-pill pill-attendees">
+                        <span class="pill-label">No. of Attendees</span>
+                        <span class="pill-value">{{ o.attendees ?? "—" }}</span>
+                      </span>
+                      <span class="office-pill pill-nominees">
+                        <span class="pill-label">Nominees</span>
+                        <span class="pill-value">{{ o.nominees }}</span>
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-            <div v-else class="empty-box">No offices tagged.</div>
+              <div v-else class="empty-box">No offices tagged.</div>
 
-            <div v-if="officeFilterOptions.length" class="office-hint">
-              <q-icon name="info_outline" size="15px" />
-              Select an office with nominees to filter the nominations table below.
-            </div>
-          </q-step>
-
-          <!-- ASSESSMENT -->
-          <q-step name="assessment" title="Assessment" caption="Pre and post test" icon="quiz">
-            <div class="assessment-grid">
-              <div v-for="item in assessmentItems" :key="item.assessmentId" class="assessment-item">
-                <div class="assessment-info">
-                  <span class="detail-label">{{ item.title }}</span>
-                  <span class="assessment-meta">Passing score: {{ show(item.passing_score) }}</span>
-                </div>
-
-                <div class="assessment-actions">
-                  <q-btn outline dense no-caps icon="visibility" label="View" class="print-btn"
-                    :loading="isAssessmentLoading(item.assessmentId)" :disable="isAnyAssessmentLoading()"
-                    @click="viewAssessment(item)" />
-
-                  <q-btn outline dense no-caps icon="print" label="Print" class="print-btn"
-                    :loading="isAssessmentPreviewLoading(item.assessmentId)"
-                    :disable="isAnyAssessmentPreviewLoading()" @click="printAssessment(item)" />
-                </div>
+              <div v-if="officeFilterOptions.length" class="office-hint">
+                <q-icon name="info_outline" size="15px" />
+                Select an office with nominees to filter the nominations table below.
               </div>
+            </q-step>
 
-              <div v-if="!assessmentItems.length" class="empty-box">No assessment added.</div>
-            </div>
-          </q-step>
-        </q-stepper>
+            <!-- ASSESSMENT -->
+            <q-step name="assessment" title="Assessment" caption="Pre and post test" icon="quiz">
+              <div class="assessment-grid">
+                <div v-for="item in assessmentItems" :key="item.assessmentId" class="assessment-item">
+                  <div class="assessment-info">
+                    <span class="detail-label">{{ item.title }}</span>
+                    <span class="assessment-meta">Passing score: {{ show(item.passing_score) }}</span>
+                  </div>
+
+                  <div class="assessment-actions">
+                    <q-btn outline dense no-caps icon="visibility" label="View" class="print-btn"
+                      :loading="isAssessmentLoading(item.assessmentId)" :disable="isAnyAssessmentLoading()"
+                      @click="viewAssessment(item)" />
+
+                    <q-btn outline dense no-caps icon="print" label="Print" class="print-btn"
+                      :loading="isAssessmentPreviewLoading(item.assessmentId)"
+                      :disable="isAnyAssessmentPreviewLoading()" @click="printAssessment(item)" />
+                  </div>
+                </div>
+
+                <div v-if="!assessmentItems.length" class="empty-box">No assessment added.</div>
+              </div>
+            </q-step>
+          </q-stepper>
         </q-expansion-item>
       </q-card>
 
@@ -299,8 +299,8 @@
 
           <q-select :model-value="selectedStatus" :options="statusOptions" label="Filter by status" dense outlined
             clearable class="filter-select" @update:model-value="applyStatusFilter" />
-          <q-select :model-value="selectedOffice" :options="officeFilterOptions" label="Filter by office" dense
-            outlined clearable class="filter-select" @update:model-value="applyOfficeFilter" />
+          <q-select :model-value="selectedOffice" :options="officeFilterOptions" label="Filter by office" dense outlined
+            clearable class="filter-select" @update:model-value="applyOfficeFilter" />
         </div>
 
         <q-table flat :rows="nominatedEmployees" :columns="nominatedColumns" row-key="nominated_employee_id"
@@ -451,8 +451,9 @@ import { useEmployeeInformationStore } from "src/stores/administrator/employee/e
 import { useRowLoading } from "src/composables/useRowLoading";
 import { usePdfStore } from "src/stores/administrator/pdf/pdfStore";
 import EmployeeNominationModal from "src/components/employee/EmployeeNominationModal.vue";
-import { useAssessmentStore } from "src/stores/event/assessmentStore";
+import { useAssessmentStore } from "src/stores/event/assessment/assessmentStore";
 import { useRouter } from "vue-router";
+
 export default defineComponent({
   name: "EventNominatedEmployeePage",
   components: { LoadingState, EmployeeNominationModal },
@@ -873,11 +874,11 @@ export default defineComponent({
     }
 
 
-       
 
-      function viewSpeaker(speaker_id) {
-  router.push({ name: "speaker-view", params: { speaker_id } });
-}
+
+    function viewSpeaker(speaker_id) {
+      router.push({ name: "speaker-view", params: { speaker_id } });
+    }
 
     return {
       tab,
@@ -951,7 +952,7 @@ export default defineComponent({
       statusOptions,
       applyStatusFilter,
       toggleStatus,
-    viewSpeaker
+      viewSpeaker
     };
   },
 });
@@ -2006,8 +2007,8 @@ function statusColor(status) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
 .action-view {
   color: #587080;
 }
-
 </style>
