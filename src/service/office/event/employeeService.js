@@ -31,3 +31,7 @@ export const office_employee_reason = (nominatedEmployeeId,payload) => {
   return api.put(`office/employee/nominated-employee/${nominatedEmployeeId}/reason`, payload); //
 };
 
+// leave application checker
+export const office_leave_application_checker = (params) => {
+  return api.get(`office/employee/leave/application/checker`, { params });
+};

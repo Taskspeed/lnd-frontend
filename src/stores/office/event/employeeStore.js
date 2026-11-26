@@ -5,7 +5,8 @@ import {
   office_employee_nominate,
   office_employee_remove_nominated_event,
   office_list_of_employee_nominated,
-  office_employee_reason
+  office_employee_reason,
+  office_leave_application_checker,
 } from "src/service/office/event/employeeService";
 
 export const useEmployeeStore = defineStore("employee", {
@@ -17,11 +18,15 @@ export const useEmployeeStore = defineStore("employee", {
   }),
 
   actions: {
-    async fetchEmployeeListNomination(titleName,sgFrom,sgTo) {
+    async fetchEmployeeListNomination(titleName, sgFrom, sgTo) {
       this.loading = true;
       this.error = null;
       try {
-        const response = await office_employee_list_nomation(titleName,sgFrom,sgTo);
+        const response = await office_employee_list_nomation(
+          titleName,
+          sgFrom,
+          sgTo
+        );
         this.employees = response.data.data || response.data || [];
       } catch (err) {
         this.error = err.response?.data?.message || "Failed to load employees.";
@@ -86,23 +91,44 @@ export const useEmployeeStore = defineStore("employee", {
       }
     },
 
-        async editEmployeeReason(nominatedEmployeeId, payload) {
-        this.loading = true;
-        this.error = null;
+    async editEmployeeReason(nominatedEmployeeId, payload) {
+      this.loading = true;
+      this.error = null;
 
-        try {
-          const response = await office_employee_reason(nominatedEmployeeId, payload);
-          return {
-            success: true,
-            message: response.data.message || "Reason updated successfully",
-          };
-        } catch (err) {
-          const message = err.response?.data?.message || "Failed to update Reason";
-          this.error = message;
-          return { success: false, message };
-        } finally {
-          this.loading = false;
-        }
-      },
+      try {
+        const response = await office_employee_reason(
+          nominatedEmployeeId,
+          payload
+        );
+        return {
+          success: true,
+          message: response.data.message || "Reason updated successfully",
+        };
+      } catch (err) {
+        const message =
+          err.response?.data?.message || "Failed to update Reason";
+        this.error = message;
+        return { success: false, message };
+      } finally {
+        this.loading = false;
+      }
+    },
+
+  async leaveApplicationChecker(params) {
+  this.error = null;
+  try {
+    const response = await office_leave_application_checker(params);
+    return {
+      success: true,
+      message: response.data.message,
+      data: response.data.data, // { has_conflict, matched_dates, conflicts }
+    };
+  } catch (err) {
+    const message =
+      err.response?.data?.message || "Failed to check leave application.";
+    this.error = message;
+    return { success: false, message };
+  }
+},
   },
 });

@@ -137,7 +137,7 @@
                   <div class="speaker-block">
                     <span class="detail-label">Speakers</span>
                     <div v-if="d.speakers?.length" class="speaker-list">
-                      <div v-for="sp in d.speakers" :key="`${d.schedule_date_time_id}-${sp.speakerId}`"
+                      <div v-for="sp in d.speakers" :key="`${d.schedule_date_time_id}-${sp.speaker_id}`"
                         class="speaker-item">
                         <div class="speaker-info">
                           <strong>{{ sp.speaker_name }}</strong>
@@ -220,8 +220,10 @@
           <template #body-cell-action="props">
             <q-td :props="props">
               <div class="row-actions">
-                <q-btn flat dense round icon="person_add" color="green"
-                  :disable="isAlreadyNominated(props.row) || slotsFull" @click.stop="openSuggestedDialog(props.row)">
+                <q-spinner v-if="checkingControlNo === props.row.control_no" size="20px" color="green" />
+                <q-btn v-else flat dense round icon="person_add" color="green"
+                  :disable="isAlreadyNominated(props.row) || slotsFull || !!checkingControlNo"
+                  @click.stop="openSuggestedDialog(props.row)">
                   <q-tooltip>
                     {{ isAlreadyNominated(props.row) ? 'Already nominated' : slotsFull ? 'Slots are full' : 'Nominate' }}
                   </q-tooltip>
@@ -395,10 +397,15 @@
             <q-table flat bordered class="detail-table" :rows="filteredNominationEmployees"
               :columns="employeeColumns" row-key="ControlNo" :loading="employeeStore.loading" selection="multiple"
               v-model:selected="selectedNominees" :rows-per-page-options="[5, 10, 25, 50]">
+              <!-- Walang "select all" sa header, para hindi ma-bypass ang leave check -->
+              <template #header-selection><span></span></template>
+
               <template #body="props">
                 <q-tr :props="props" :class="{ 'trained-row': props.row.isAlreadyTrained }">
                   <q-td auto-width>
-                    <q-checkbox v-model="props.selected" />
+                    <q-spinner v-if="checkingControlNo === props.row.ControlNo" size="20px" color="green" />
+                    <q-checkbox v-else :model-value="props.selected" :disable="!!checkingControlNo"
+                      @update:model-value="onToggleEmployee(props, $event)" />
                   </q-td>
                   <q-td v-for="col in props.cols" :key="col.name" :props="props">
                     <template v-if="col.name === 'isAlreadyTrained'">
@@ -594,6 +601,31 @@ export default defineComponent({
     );
     const employeeTags = computed(() => schedule.value.employee_tag || []);
 
+    // =====================================================
+    // DATE HELPERS (para sa leave checker)
+    // "November 29, 2026" -> "2026-11-29"
+    // Manual parse, hindi new Date()/toISOString(), kasi puwedeng
+    // umatras ng isang araw dahil sa timezone
+    // =====================================================
+    const MONTHS = {
+      january: 1, february: 2, march: 3, april: 4, may: 5, june: 6,
+      july: 7, august: 8, september: 9, october: 10, november: 11, december: 12,
+    };
+
+    function toYmd(text) {
+      const m = String(text || "")
+        .trim()
+        .match(/^([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})$/);
+      if (!m) return null;
+      const month = MONTHS[m[1].toLowerCase()];
+      if (!month) return null;
+      return `${m[3]}-${String(month).padStart(2, "0")}-${m[2].padStart(2, "0")}`;
+    }
+
+    const scheduleDatesYmd = computed(() =>
+      scheduleDates.value.map((d) => toYmd(d.schedule_date)).filter(Boolean)
+    );
+
     const showEmployeeRecordDialog = ref(false);
     const viewedEmployee = ref(null);
     const showFormPreview = ref(false);
@@ -691,6 +723,57 @@ export default defineComponent({
       }
 
       loading.value = false;
+    }
+
+    // =====================================================
+    // LEAVE APPLICATION CHECK
+    // =====================================================
+    const checkingControlNo = ref(null);
+
+    // true = pwedeng i-nominate, false = may conflict o nag-error
+    async function passesLeaveCheck(controlNo) {
+      if (!scheduleDatesYmd.value.length) return true;
+
+      checkingControlNo.value = controlNo;
+      try {
+        const result = await employeeStore.leaveApplicationChecker({
+          control_no: controlNo,
+          schedule_date: scheduleDatesYmd.value,
+        });
+
+        if (!result.success) {
+          Notify.create({ type: "negative", position: "top", message: result.message });
+          return false;
+        }
+
+        if (result.data?.has_conflict) {
+          await Swal.fire({
+            icon: "warning",
+            title: "Leave Conflict",
+            text: result.message, // galing mismo sa API
+            confirmButtonText: "OK",
+            confirmButtonColor: "#0ca344",
+            scrollbarPadding: false,
+            heightAuto: false,
+          });
+          return false;
+        }
+
+        return true;
+      } finally {
+        checkingControlNo.value = null;
+      }
+    }
+
+    // Step 1 checkbox: i-check muna bago mapili
+    async function onToggleEmployee(props, checked) {
+      if (!checked) {
+        props.selected = false; // pag-uncheck, walang check
+        return;
+      }
+
+      const ok = await passesLeaveCheck(props.row.ControlNo);
+      if (ok) props.selected = true; // may conflict = mananatiling unchecked
     }
 
     // =====================================================
@@ -1014,7 +1097,11 @@ export default defineComponent({
       );
     }
 
-    function openSuggestedDialog(row) {
+    // i-check muna ang leave bago mabuksan ang dialog
+    async function openSuggestedDialog(row) {
+      const ok = await passesLeaveCheck(row.control_no);
+      if (!ok) return;
+
       suggestedEmployee.value = row;
       suggestedReason.value = "";
       showSuggestedDialog.value = true;
@@ -1133,6 +1220,10 @@ export default defineComponent({
       resetNominationDialog,
       goToNextStep,
       submitNomination,
+
+      // leave check
+      checkingControlNo,
+      onToggleEmployee,
 
       // slot limit
       attendeeLimit,
