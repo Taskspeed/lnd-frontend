@@ -388,6 +388,7 @@ import { coreOptions, technicalOptions, leadershipOptions } from "src/constants/
 import { useRowLoading } from "src/composables/useRowLoading";
 import { formatFormDate, parseFormDate } from "src/composables/event/useFormDate";
 import { useAssessmentStore } from "src/stores/event/assessment/assessmentStore";
+import { parseApiFormDate } from "src/composables/event/useDateFormat";
 
 export default defineComponent({
   name: "EventViewPage",
@@ -839,10 +840,10 @@ export default defineComponent({
             id: schedule.schedule_date_time_id || schedule.id || `${data.scheduleId}-${index}`,
             rawDate,
             date: schedule.schedule_date || "—",
-            morning_in: to24HourTime(schedule.morning_in),
-            morning_out: to24HourTime(schedule.morning_out),
-            afternoon_in: to24HourTime(schedule.afternoon_in),
-            afternoon_out: to24HourTime(schedule.afternoon_out),
+            time_in_from: to24HourTime(schedule.time_in_from),
+            time_in_to: to24HourTime(schedule.time_in_to),
+            time_out_from: to24HourTime(schedule.time_out_from),
+            time_out_from: to24HourTime(schedule.time_out_from),
             speakers: (schedule.speakers || []).map((speaker) => ({
               id: speaker.speaker_id ?? `${schedule.schedule_date_time_id}-${speaker.speaker_name}`,
               speaker_id: speaker.speaker_id ?? null,
@@ -869,8 +870,8 @@ export default defineComponent({
 
           await loadAssessmentFromApi(result.data);
 
-          formOpenDate.value = parseFormDate(result.data.form_open_date);
-          formDueDate.value = parseFormDate(result.data.form_due_date);
+          formOpenDate.value = parseApiFormDate(result.data.form_open_date);
+          formDueDate.value = parseApiFormDate(result.data.form_due_date);
 
           const formList = result.data.form ?? event.value?.form ?? [];
           forms.value = mapFormValues(formList, formsOptions);
@@ -887,7 +888,30 @@ export default defineComponent({
         }
       });
     }
+    // "Nov 26, 2026 at 12:00 AM" -> "2026-11-26 00:00"
+    const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 
+    function parseApiFormDate(value) {
+      if (!value) return null;
+
+      const m = String(value)
+        .trim()
+        .match(/^([A-Za-z]{3,9})\s+(\d{1,2}),\s*(\d{4})(?:\s+at)?\s+(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+
+      // kung hindi tugma sa format na ito, subukan ang dating parser
+      if (!m) return parseFormDate(value);
+
+      const month = MONTHS[m[1].slice(0, 3).toLowerCase()];
+      if (!month) return parseFormDate(value);
+
+      let hours = Number(m[4]);
+      const period = m[6].toUpperCase();
+      if (period === "PM" && hours !== 12) hours += 12;
+      if (period === "AM" && hours === 12) hours = 0;
+
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${m[3]}-${pad(month)}-${pad(Number(m[2]))} ${pad(hours)}:${m[5]}`;
+    }
     async function viewSchedule(item) {
       await runView(item.scheduleId, async () => {
         // Bigyan ang Vue ng isang render cycle para maipakita ang spinner.

@@ -161,38 +161,67 @@ import { useQuasar } from "quasar";
 import { pdfjsLib } from "src/utils/pdfjs";
 import { useCertificateTemplateStore } from "src/stores/administrator/certification/certificateTemplateStore";
 import { useRowLoading } from "src/composables/useRowLoading";
-
 const VARIABLES = [
-    {
-        key: "fullname",
-        label: "Full Name",
-        icon: "badge",
-        sample: "JUAN A. DELA CRUZ"
-    },
-    {
-        key: "event",
-        label: "Event",
-        icon: "school",
-        sample: "DIGITAL MOTION GRAPHICS DESIGN TRAINING/SEMINAR"
-    },
-    {
-        key: "date_of_training",
-        label: "Date",
-        icon: "calendar_month",
-        sample: "November 19-20 2026"
-    },
-    {
-        key: "hour",
-        label: "Hours",
-        icon: "schedule",
-        sample: "8"
-    },
-    {
-        key: "type",
-        label: "Type",
-        icon: "workspace_premium",
-        sample: "Technical"
-    },
+  {
+    key: "fullname",
+    label: "Full Name",
+    icon: "badge",
+    sample: "JUAN A. DELA CRUZ",
+  },
+  {
+    key: "event",
+    label: "Event",
+    icon: "school",
+    sample: "DIGITAL MOTION GRAPHICS DESIGN TRAINING/SEMINAR",
+  },
+  {
+    key: "date_of_training",
+    label: "Date",
+    icon: "calendar_month",
+    sample: "November 19-20 2026",
+  },
+  {
+    key: "hour",
+    label: "Hours Earned",
+    icon: "schedule",
+    sample: "8",
+  },
+  {
+    key: "type",
+    label: "Type",
+    icon: "workspace_premium",
+    sample: "Training",
+  },
+  {
+    key: "category",
+    label: "Category",
+    icon: "category",
+    sample: "Managerial",
+  },
+  {
+    key: "conducted_by",
+    label: "Conducted By",
+    icon: "groups",
+    sample: "HRM/DICT",
+  },
+  {
+    key: "venue",
+    label: "Venue",
+    icon: "location_on",
+    sample: "TAGUM CITY HALL AVR 5",
+  },
+  {
+    key: "mode",
+    label: "Mode",
+    icon: "devices",
+    sample: "Face to Face",
+  },
+  {
+    key: "event_hours",
+    label: "Event Hours",
+    icon: "hourglass_top",
+    sample: "40",
+  },
 ];
 
 const FONTS = [

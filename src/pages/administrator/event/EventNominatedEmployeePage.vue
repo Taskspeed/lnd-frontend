@@ -131,11 +131,12 @@
                   <div class="time-row">
                     <span class="time-chip">
                       <q-icon name="wb_sunny" size="14px" />
-                      Morning {{ d.morning_in }} – {{ d.morning_out }}
+                      Time In: {{ d.time_in_from }} – {{ d.time_in_to }}
                     </span>
+                    --
                     <span class="time-chip">
                       <q-icon name="wb_twilight" size="14px" />
-                      Afternoon {{ d.afternoon_in }} – {{ d.afternoon_out }}
+                     Time Out: {{ d.time_out_from }} – {{ d.time_out_to }}
                     </span>
                   </div>
 
@@ -490,10 +491,10 @@ export default defineComponent({
     const scheduleDates = computed(() =>
       (schedule.value.schedule_date_time || []).map((d) => ({
         ...d,
-        morning_in: timeOrDefault(d.morning_in),
-        morning_out: timeOrDefault(d.morning_out),
-        afternoon_in: timeOrDefault(d.afternoon_in),
-        afternoon_out: timeOrDefault(d.afternoon_out),
+        time_in_from: timeOrDefault(d.time_in_from),
+        time_in_to: timeOrDefault(d.time_in_to),
+        time_out_from: timeOrDefault(d.time_out_from),
+        time_out_to: timeOrDefault(d.time_out_to),
         speakers: d.speakers || [],
       }))
     );

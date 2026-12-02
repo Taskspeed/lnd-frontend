@@ -4,7 +4,7 @@
       <!-- HEADER -->
       <q-card-section class="qs-header">
         <div>
-          <div class="qs-title">Employee</div>
+          <div class="qs-title">Form and Document Submission</div>
         </div>
         <q-btn flat round dense icon="close" v-close-popup />
       </q-card-section>
@@ -74,6 +74,8 @@
             <q-tab name="forms" label="Form" />
             <q-tab name="attendance" label="Attendance" />
             <q-tab name="documents" label="Documents" />
+            <q-tab name="assessment" label="Assessment" />
+
           </q-tabs>
 
           <q-separator class="q-mb-md" />
@@ -110,36 +112,36 @@
                   </q-td>
                 </template>
 
-          <template #body-cell-action="props">
-            <q-td :props="props">
-              <q-btn flat dense round icon="visibility" color="primary"
-                :loading="loadingFormData && activeRowId === props.row.employee_form_submission_id"
-                @click="openSubmission(props.row)">
-                <q-tooltip>View Submission</q-tooltip>
-              </q-btn>
+                <template #body-cell-action="props">
+                  <q-td :props="props">
+                    <q-btn flat dense round icon="visibility" color="primary"
+                      :loading="loadingFormData && activeRowId === props.row.employee_form_submission_id"
+                      @click="openSubmission(props.row)">
+                      <q-tooltip>View Submission</q-tooltip>
+                    </q-btn>
 
-              <!-- Signed copy: lalabas lang kung may image -->
-              <q-btn v-if="rowImage(props.row)" flat dense round icon="image" color="blue"
-                :loading="imageBusyId === props.row.employee_form_submission_id"
-                @click="openFormImage(props.row)">
-                <q-tooltip>View signed copy</q-tooltip>
-              </q-btn>
+                    <!-- Signed copy: lalabas lang kung may image -->
+                    <q-btn v-if="rowImage(props.row)" flat dense round icon="image" color="blue"
+                      :loading="imageBusyId === props.row.employee_form_submission_id"
+                      @click="openFormImage(props.row)">
+                      <q-tooltip>View signed copy</q-tooltip>
+                    </q-btn>
 
-              <template v-if="props.row.status !== 'Approved'">
-                <q-btn flat dense round icon="task_alt" color="positive"
-                  :loading="isApproveLoading(props.row.employee_form_submission_id)"
-                  :disable="isAnyApproveLoading()" @click.stop="approved(props.row)">
-                  <q-tooltip>Approved</q-tooltip>
-                </q-btn>
+                    <template v-if="props.row.status !== 'Approved'">
+                      <q-btn flat dense round icon="task_alt" color="positive"
+                        :loading="isApproveLoading(props.row.employee_form_submission_id)"
+                        :disable="isAnyApproveLoading()" @click.stop="approved(props.row)">
+                        <q-tooltip>Approved</q-tooltip>
+                      </q-btn>
 
-                <q-btn flat dense round icon="cancel" color="negative"
-                  :loading="isReturnedLoading(props.row.employee_form_submission_id)"
-                  :disable="isAnyReturnedLoading()" @click.stop="returned(props.row)">
-                  <q-tooltip>Returned</q-tooltip>
-                </q-btn>
-              </template>
-            </q-td>
-          </template>
+                      <q-btn flat dense round icon="cancel" color="negative"
+                        :loading="isReturnedLoading(props.row.employee_form_submission_id)"
+                        :disable="isAnyReturnedLoading()" @click.stop="returned(props.row)">
+                        <q-tooltip>Returned</q-tooltip>
+                      </q-btn>
+                    </template>
+                  </q-td>
+                </template>
 
                 <template #no-data>
                   <div class="qs-empty">No form submissions found.</div>
@@ -175,56 +177,63 @@
                   </q-td>
                 </template>
 
-               <template #body-cell-morning="props">
-            <q-td :props="props">
-              <div class="qs-time-cell">
-                <span class="qs-time-scheduled">{{ props.row.scheduled.morning_in }} – {{
-                  props.row.scheduled.morning_out }}</span>
-                <span v-if="props.row.actual" class="qs-time-actual">
-                  <span :class="{ 'qs-time-late': props.row.is_late_morning }">
-                    {{ props.row.actual.morning_in ?? '—' }}
-                  </span>
-                  – {{ props.row.actual.morning_out ?? '—' }}
-                </span>
-                <span v-else class="qs-time-actual qs-time-none">—</span>
-              </div>
-            </q-td>
-          </template>
+                <template #body-cell-time_in="props">
+                  <q-td :props="props">
+                    <div class="qs-time-cell">
+                      <span class="qs-time-scheduled">{{ props.row.scheduled.time_in_from }} – {{
+                        props.row.scheduled.time_in_to }}</span>
+                      <span v-if="props.row.actual" class="qs-time-actual">
+                        <span :class="{ 'qs-time-late': props.row.is_time_in_late }">
+                          {{ props.row.actual.time_in ?? '—' }}
+                        </span>
 
-           <template #body-cell-afternoon="props">
-        <q-td :props="props">
-          <div class="qs-time-cell">
-            <span class="qs-time-scheduled">{{ props.row.scheduled.afternoon_in }} – {{
-              props.row.scheduled.afternoon_out }}</span>
-            <span v-if="props.row.actual" class="qs-time-actual">
-              <span :class="{ 'qs-time-late': props.row.is_late_afternoon }">
-                {{ props.row.actual.afternoon_in ?? '—' }}
-              </span>
-              – {{ props.row.actual.afternoon_out ?? '—' }}
-            </span>
-            <span v-else class="qs-time-actual qs-time-none">—</span>
-          </div>
-        </q-td>
-      </template>
+                      </span>
+                      <span v-else class="qs-time-actual qs-time-none">—</span>
+                    </div>
+                  </q-td>
+                </template>
+
+                <template #body-cell-time_out="props">
+                  <q-td :props="props">
+                    <div class="qs-time-cell">
+                      <span class="qs-time-scheduled">{{ props.row.scheduled.time_out_from }} – {{
+                        props.row.scheduled.time_out_to }}</span>
+                      <span v-if="props.row.actual" class="qs-time-actual">
+                        <span :class="{ 'qs-time-late': props.row.is_early_out }">
+                          {{ props.row.actual.time_out ?? '—' }}
+                        </span>
+
+                      </span>
+                      <span v-else class="qs-time-actual qs-time-none">—</span>
+                    </div>
+                  </q-td>
+                </template>
 
                 <template #body-cell-late="props">
                   <q-td :props="props">
                     <div class="qs-late-cell">
-                      <q-badge v-if="props.row.is_late_morning" class="qs-late-pill">
-                     {{ props.row.late_morning_text}} + AM
+                      <q-badge v-if="props.row.is_time_in_late" class="qs-late-pill">
+                        Late Time In {{ props.row.time_in_late_text }}
                       </q-badge>
-                      <q-badge v-if="props.row.is_late_afternoon" class="qs-late-pill">
-                        {{ props.row.late_afternoon_text }} + PM
+                      <q-badge v-if="props.row.is_early_out" class="qs-late-pill">
+                        Early Out {{ props.row.early_out_text }}
                       </q-badge>
-                      <span
-                        v-if="props.row.status === 'present' && !props.row.is_late_morning && !props.row.is_late_afternoon"
+                      <span v-if="props.row.actual && !props.row.is_time_in_late && !props.row.is_early_out"
                         class="qs-ontime-pill">
                         On time
                       </span>
                     </div>
                   </q-td>
                 </template>
-<!-- 
+                <template #body-cell-earn_hours="props">
+                  <q-td :props="props">
+                    <span v-if="props.row.actual?.earned_hours">
+                      {{ props.row.actual.earned_hours.text }}
+                    </span>
+                    <span v-else class="qs-time-none">—</span>
+                  </q-td>
+                </template>
+                <!-- 
                 <template #body-cell-action="props">
                   <q-td :props="props">
                     <q-btn dense unelevated no-caps color="positive" label="Present" class="present-btn"
@@ -318,6 +327,76 @@
 
               <div v-else class="qs-empty">No documents uploaded.</div>
             </q-tab-panel>
+            <!-- ================= ASSESSMENT TAB ================= -->
+            <q-tab-panel name="assessment" class="q-pa-none">
+              <div class="qs-content-header">
+                <div>
+                  <div class="qs-section-title">Assessment</div>
+                  <div class="qs-section-sub">Status, score, and result per assessment</div>
+                </div>
+              </div>
+
+              <q-separator class="q-mb-md" />
+
+              <q-table flat :rows="assessments" :columns="assessmentColumns" row-key="assessmentId"
+                :loading="loadingAssessments" hide-pagination :rows-per-page-options="[0]" class="qs-table">
+                <!-- STATUS -->
+                <template #body-cell-status="props">
+                  <q-td :props="props">
+                    <q-badge class="qs-status-pill"
+                      :class="props.row.status === 'Submitted' ? 'status-approved' : 'status-pending'">
+                      {{ props.row.status }}
+                    </q-badge>
+                  </q-td>
+                </template>
+
+                <!-- SCORE (walang score kapag Pending) -->
+                <template #body-cell-employee_score="props">
+                  <q-td :props="props">
+                    <template v-if="props.row.status === 'Submitted'">
+                      <!-- <strong>{{ props.row.employee_score }}</strong> -->
+                      <span class="qs-info-value">{{ props.row.employee_score }}</span>
+                    </template>
+                    <span v-else>—</span>
+                  </q-td>
+                </template>
+
+                <!-- RESULT -->
+                <template #body-cell-result="props">
+                  <q-td :props="props">
+                    <q-badge class="qs-status-pill" :class="{
+                      'status-approved': props.row.result === 'Passed',
+                      'status-returned': props.row.result === 'Failed',
+                      'status-pending': props.row.result !== 'Passed' && props.row.result !== 'Failed',
+                    }">
+                      {{ props.row.result }}
+                    </q-badge>
+                  </q-td>
+                </template>
+                <!-- ACTION -->
+                <template #body-cell-action="props">
+                  <q-td :props="props">
+                    <!-- Submitted na: View lang -->
+                    <q-btn v-if="props.row.status === 'Submitted'" flat dense round icon="visibility" color="primary"
+                      :loading="assessmentBusyId === props.row.assessmentId" :disable="!!assessmentBusyId"
+                      @click="openAssessment(props.row)">
+                      <q-tooltip>View Result</q-tooltip>
+                    </q-btn>
+
+                    <!-- Pending pa: Submit lang -->
+                    <q-btn v-else flat dense round icon="edit" color="orange"
+                      :loading="assessmentBusyId === props.row.assessmentId" :disable="!!assessmentBusyId"
+                      @click="openAssessment(props.row)">
+                      <q-tooltip>Submit</q-tooltip>
+                    </q-btn>
+                  </q-td>
+                </template>
+
+                <template #no-data>
+                  <div class="qs-empty">No assessments found.</div>
+                </template>
+              </q-table>
+            </q-tab-panel>
           </q-tab-panels>
         </div>
       </div>
@@ -329,21 +408,27 @@
   </q-dialog>
 
   <!-- DOCUMENT PREVIEW -->
+
   <q-dialog v-model="showDocPreview" maximized @hide="clearPreview">
-    <q-card class="column no-wrap">
-      <q-bar class="bg-primary text-white">
+    <q-card class="column no-wrap bg-black text-white">
+      <q-bar class="bg-grey-10 text-white">
         <div class="ellipsis">{{ previewDoc?.title }}</div>
         <q-space />
         <q-btn dense flat icon="close" v-close-popup />
       </q-bar>
 
-      <div class="col relative-position">
-        <q-inner-loading :showing="previewLoading" />
+      <div class="col relative-position bg-black">
+        <q-inner-loading :showing="previewLoading" dark>
+          <q-spinner color="white" size="40px" />
+        </q-inner-loading>
+
         <iframe v-if="previewUrl && previewDoc && isPdf(previewDoc)" :src="previewUrl" class="fit" style="border: 0" />
-        <q-img v-else-if="previewUrl" :src="previewUrl" fit="contain" class="fit" />
+        <q-img v-else-if="previewUrl" :src="previewUrl" fit="contain" class="fit bg-black" />
       </div>
     </q-card>
   </q-dialog>
+  <AssessmentTakeDialog v-model="showAssessment" :assessment="activeAssessment" :readonly="assessmentReadonly"
+    :nominated-employee-id="employee.nominated_employee_id" @submitted="loadAssessments" />
 </template>
 
 <script setup>
@@ -355,6 +440,7 @@ import { useEmployeeImage } from 'src/composables/useEmployeeImage'
 import { useAttendanceStore } from 'src/stores/administrator/attendance/attendanceStore'
 import { useRowLoading } from 'src/composables/useRowLoading'
 import { useEmployeeSubmissionStore } from 'src/stores/administrator/employee/employeeSubmissionStore'
+import AssessmentTakeDialog from '../assessment/AssessmentTakeDialog.vue'
 
 const props = defineProps({
   modelValue: Boolean,
@@ -423,11 +509,10 @@ const submissionColumns = [
 
 const attendanceColumns = [
   { name: 'schedule_date', label: 'Date', field: 'schedule_date', align: 'left' },
-  // { name: 'status', label: 'Status', field: 'status', align: 'left' },
-  { name: 'morning', label: 'Morning (Sched / Actual)', field: 'morning', align: 'left' },
-  { name: 'afternoon', label: 'Afternoon (Sched / Actual)', field: 'afternoon', align: 'left' },
+  { name: 'time_in', label: 'Time In', field: 'time_in', align: 'left' },
+  { name: 'time_out', label: 'Time Out', field: 'time_out', align: 'left' },
   { name: 'late', label: 'Status', field: 'late', align: 'center' },
-  // { name: 'action', label: 'Action', field: 'action', align: 'center' },
+  { name: 'earn_hours', label: 'Hours', field: 'earn_hours', align: 'left' },
 ]
 
 async function loadSubmissions() {
@@ -679,10 +764,10 @@ async function present(row) {
     const payload = {
       nominated_employee_id: employee.value.nominated_employee_id,
       scan_date: row.schedule_date,
-      morning_in: toTime(row.scheduled.morning_in),
-      morning_out: toTime(row.scheduled.morning_out),
-      afternoon_in: toTime(row.scheduled.afternoon_in),
-      afternoon_out: toTime(row.scheduled.afternoon_out),
+      time_in_from: toTime(row.scheduled.time_in_from),
+      time_in_to: toTime(row.scheduled.time_in_to),
+      time_out_from: toTime(row.scheduled.time_out_from),
+      time_out_to: toTime(row.scheduled.time_out_to),
     }
 
     const res = await attendanceStore.storeAttendance(payload)
@@ -875,6 +960,7 @@ async function openFormImage(row) {
 
   previewUrl.value = URL.createObjectURL(blob)
 }
+
 async function downloadDocument(doc) {
   docBusyId.value = doc.id
   const blob = await employeeSubmissionStore.fetchFileBlob(doc.id)
@@ -915,9 +1001,83 @@ const previewImage = async (row) => {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 };
 
+// --- Assessment state ---
+const assessments = ref([])
+const loadingAssessments = ref(false)
+
+const assessmentColumns = [
+  { name: 'title', label: 'Assessment', field: 'title', align: 'left' },
+  { name: 'status', label: 'Status', field: 'status', align: 'center' },
+  { name: 'employee_score', label: 'Score', field: 'employee_score', align: 'center' },
+  { name: 'passing_score', label: 'Passing Score', field: 'passing_score', align: 'center' },
+  { name: 'result', label: 'Result', field: 'result', align: 'center' },
+  { name: 'action', label: 'Action', field: 'action', align: 'center' }, // bago
+]
+
+async function loadAssessments() {
+  const { nominated_employee_id, event_schedule_id } = employee.value
+
+  if (!nominated_employee_id || !event_schedule_id) {
+    assessments.value = []
+    return
+  }
+
+  loadingAssessments.value = true
+
+  const res = await employeeSubmissionStore.employeeAssessment({
+    event_schedule_id,
+    nominated_employee_id,
+  })
+
+  // null ang ibinabalik ng store kapag nag-error
+  assessments.value = res?.success ? res.data || [] : []
+
+  loadingAssessments.value = false
+
+}
+
+// --- Assessment dialog state ---
+const showAssessment = ref(false)
+const activeAssessment = ref(null)
+const assessmentReadonly = ref(false)
+const assessmentBusyId = ref(null)
+
+async function openAssessment(row) {
+  if (assessmentBusyId.value) return
+
+  const submitted = row.status === 'Submitted'
+  assessmentBusyId.value = row.assessmentId
+
+  const res = submitted
+    ? await employeeSubmissionStore.view_result(row.assessmentId, employee.value.nominated_employee_id)
+    : await employeeSubmissionStore.view_assessment(row.assessmentId)
+
+  assessmentBusyId.value = null
+
+  if (!res.success) {
+    Swal.fire({
+      title: 'Failed',
+      text: res.message || 'Unable to fetch assessment.',
+      icon: 'error',
+      scrollbarPadding: false,
+    })
+    return
+  }
+
+  assessmentReadonly.value = submitted
+  activeAssessment.value = res.data
+  showAssessment.value = true
+}
+
 onBeforeUnmount(() => {
   revokeThumbs()
   clearPreview()
+})
+watch(() => props.modelValue, (val) => {
+  if (val) {
+
+    loadAssessments()
+  }
 })
 </script>
 
@@ -940,8 +1100,8 @@ onBeforeUnmount(() => {
 
 .qs-title {
   font-size: 17px;
-  font-weight: 750;
-  color: #1a1a1a;
+  font-weight: 650;
+  color: #000000;
 }
 
 .qs-body {
@@ -1152,6 +1312,7 @@ onBeforeUnmount(() => {
 .qs-time-actual {
   color: #1a1a1a;
   font-weight: 700;
+
 }
 
 .qs-time-none {
@@ -1262,7 +1423,9 @@ onBeforeUnmount(() => {
 .qs-time-late {
   color: #c73f3f;
   font-weight: 700;
+
 }
+
 /* para hindi sumikip ang card view sa mas maliit na screen */
 @media (max-width: 1500px) {
   .qs-doc-grid {

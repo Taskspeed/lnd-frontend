@@ -25,8 +25,8 @@
                 <q-input v-model="form.name" outlined dense label="Template Name *" :error="nameError"
                     error-message="Template name is required." class="field" />
 
-                <q-input v-model="form.description" outlined dense type="textarea" autogrow label="Description"
-                    class="field" />
+                <!-- <q-input v-model="form.description" outlined dense type="textarea" autogrow label="Description"
+                    class="field" /> -->
 
                 <div class="section-label">File</div>
 

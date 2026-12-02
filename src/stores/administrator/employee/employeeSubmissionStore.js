@@ -5,6 +5,10 @@ import {
   employee_form_submission,
   employee_view_documents_submission,
   preview_image_signed,
+  employee_assessment,
+  assessment_submit,
+  assessment_result,
+  assessment_get_employee,
 } from "src/service/administrator/event/employeeService";
 
 const FORM_SLUG = {
@@ -22,6 +26,7 @@ export const useEmployeeSubmissionStore = defineStore("employeeSubmission", {
     pagination: null, // 👈 idagdag
     loading: false,
     error: null,
+    submitting: false, // bago
     summary: {
       total_employees: 0,
       certificate_issued: 0,
@@ -179,21 +184,112 @@ export const useEmployeeSubmissionStore = defineStore("employeeSubmission", {
       }
     },
 
-      async previewImage(formName, formRecordId) {
-        const slug = FORM_SLUG[formName];
-        if (!slug) {
-          this.error = "Preview Image is not available.";
-          return null;
-        }
+    async previewImage(formName, formRecordId) {
+      const slug = FORM_SLUG[formName];
+      if (!slug) {
+        this.error = "Preview Image is not available.";
+        return null;
+      }
 
-        this.error = null;
-        try {
-          const { data } = await preview_image_signed(formRecordId, slug);
-          return data;
-        } catch (e) {
-          this.error = "Failed to load Image";
-          return null;
+      this.error = null;
+      try {
+        const { data } = await preview_image_signed(formRecordId, slug);
+        return data;
+      } catch (e) {
+        this.error = "Failed to load Image";
+        return null;
+      }
+    },
+
+    async employeeAssessment(params) {
+      try {
+        const response = await employee_assessment(params);
+        return response.data;
+      } catch (err) {
+        this.error = "Failed to view document";
+        console.error("Error view document:", err);
+        return null;
+      }
+    },
+
+    async view_assessment(assessmentId) {
+      this.loading = true;
+      this.error = null;
+
+      try {
+        const response = await assessment_get_employee(assessmentId);
+
+        if (response.data.success) {
+          return {
+            success: true,
+            message: response.data.message || "Assessment fetched successfully",
+            data: response.data.data,
+          };
+        } else {
+          this.error = response.data.message;
+          return { success: false, message: response.data.message };
         }
-      },
+      } catch (err) {
+        const message =
+          err.response?.data?.message || "Failed to fetch assessment";
+        this.error = message;
+        return { success: false, message };
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async submit_assessment(assessmentId, payload) {
+      this.submitting = true;
+      this.error = null;
+
+      try {
+        const response = await assessment_submit(assessmentId, payload);
+
+        if (response.data.success) {
+          return {
+            success: true,
+            message:
+              response.data.message || "Assessment submitted successfully",
+            data: response.data.data,
+          };
+        }
+        this.error = response.data.message;
+        return { success: false, message: response.data.message };
+      } catch (err) {
+        // 409 (already submitted), 422 (validation), etc.
+        const errors = err.response?.data?.errors;
+        const message =
+          (errors && Object.values(errors).flat()[0]) ||
+          err.response?.data?.message ||
+          "Failed to submit assessment";
+        this.error = message;
+        return { success: false, message };
+      } finally {
+        this.submitting = false;
+      }
+    },
+
+    async view_result(assessmentId, nominatedEmployeeId) {
+      this.loading = true;
+      this.error = null;
+      try {
+        const response = await assessment_result(
+          assessmentId,
+          nominatedEmployeeId
+        );
+        if (response.data.success) {
+          return { success: true, data: response.data.data };
+        }
+        this.error = response.data.message;
+        return { success: false, message: response.data.message };
+      } catch (err) {
+        const message = err.response?.data?.message || "Failed to fetch result";
+        this.error = message;
+        return { success: false, message };
+      } finally {
+        this.loading = false;
+      }
+    },
   },
 });

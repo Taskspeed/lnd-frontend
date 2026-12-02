@@ -19,8 +19,7 @@
             :class="'status-' + String(schedule.computedStatus).toLowerCase()">
             {{ schedule.computedStatus }}
           </span>
-          <q-btn flat dense no-caps icon="arrow_back" label="Back to Events" class="back-btn"
-            @click="$router.back()" />
+          <q-btn flat dense no-caps icon="arrow_back" label="Back to Events" class="back-btn" @click="$router.back()" />
         </div>
       </div>
     </section>
@@ -122,16 +121,19 @@
                   </div>
 
                   <div class="time-row">
-                    <span v-if="d.morning_in || d.morning_out" class="time-chip">
+                    <span v-if="d.time_in_from || d.time_in_to" class="time-chip">
                       <q-icon name="wb_sunny" size="14px" />
-                      Morning {{ d.morning_in || "—" }} – {{ d.morning_out || "—" }}
+                    Time In: {{ d.time_in_from || "—" }} – {{ d.time_in_to || "—" }}
                     </span>
-                    <span v-if="d.afternoon_in || d.afternoon_out" class="time-chip">
+                    --
+                    <span v-if="d.time_out_from || d.time_out_to" class="time-chip">
                       <q-icon name="wb_twilight" size="14px" />
-                      Afternoon {{ d.afternoon_in || "—" }} – {{ d.afternoon_out || "—" }}
+                    Time Out: {{ d.time_out_from || "—" }} – {{ d.time_out_to || "—" }}
                     </span>
-                    <span v-if="!(d.morning_in || d.morning_out || d.afternoon_in || d.afternoon_out)"
-                      class="muted-text">No time set</span>
+                    <span v-if="!(d.time_in_from || d.time_in_to || d.time_out_from || d.time_out_to)"
+                      class="muted-text">No
+                      time
+                      set</span>
                   </div>
 
                   <div class="speaker-block">
@@ -225,7 +227,8 @@
                   :disable="isAlreadyNominated(props.row) || slotsFull || !!checkingControlNo"
                   @click.stop="openSuggestedDialog(props.row)">
                   <q-tooltip>
-                    {{ isAlreadyNominated(props.row) ? 'Already nominated' : slotsFull ? 'Slots are full' : 'Nominate' }}
+                    {{ isAlreadyNominated(props.row) ? 'Already nominated' : slotsFull ? 'Slots are full' : 'Nominate'
+                    }}
                   </q-tooltip>
                 </q-btn>
               </div>
@@ -261,8 +264,8 @@
             <q-btn no-caps unelevated icon="print" label="Nomination Form"
               class="nominate-form-btn nominate-form-btn--light" :loading="isNominationFormLoading(scheduleId)"
               :disable="isAnyNominationFormLoading()" @click.stop="inHouseNominationPreview" />
-            <q-btn no-caps unelevated icon="add" label="Nominate Employees" class="nominate-btn"
-              :disable="slotsFull" @click="openNominationDialog">
+            <q-btn no-caps unelevated icon="add" label="Nominate Employees" class="nominate-btn" :disable="slotsFull"
+              @click="openNominationDialog">
               <q-tooltip v-if="slotsFull">Slots are full</q-tooltip>
             </q-btn>
           </div>
@@ -270,7 +273,7 @@
 
         <q-table flat :rows="nominatedEmployees" :columns="nominatedColumns" row-key="nominated_employee_id"
           :rows-per-page-options="[20, 40, 60, 80, 100]" no-data-label="No nominations yet for this schedule."
-          class="detail-table">
+          :loading="tableLoading" class="detail-table">
           <template #body="props">
             <q-tr :props="props">
               <q-td v-for="col in props.cols" :key="col.name" :props="props">
@@ -394,8 +397,8 @@
               <template #prepend><q-icon name="search" /></template>
             </q-input>
 
-            <q-table flat bordered class="detail-table" :rows="filteredNominationEmployees"
-              :columns="employeeColumns" row-key="ControlNo" :loading="employeeStore.loading" selection="multiple"
+            <q-table flat bordered class="detail-table" :rows="filteredNominationEmployees" :columns="employeeColumns"
+              row-key="ControlNo" :loading="employeeStore.loading" selection="multiple"
               v-model:selected="selectedNominees" :rows-per-page-options="[5, 10, 25, 50]">
               <!-- Walang "select all" sa header, para hindi ma-bypass ang leave check -->
               <template #header-selection><span></span></template>
@@ -681,11 +684,11 @@ export default defineComponent({
       return key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
     }
 
-    // walang "–null" kapag walang afternoon_out, at hindi ipapakita ang slot na walang laman
+    // walang "–null" kapag walang time_out_to, at hindi ipapakita ang slot na walang laman
     function formatTimes(d) {
       const slot = (a, b) => (a || b ? `${a || "—"} – ${b || "—"}` : null);
       return (
-        [slot(d.morning_in, d.morning_out), slot(d.afternoon_in, d.afternoon_out)]
+        [slot(d.time_in_from, d.time_in_to), slot(d.time_out_from, d.time_out_to)]
           .filter(Boolean)
           .join(" | ") || "No time set"
       );
@@ -788,8 +791,16 @@ export default defineComponent({
 
     const nominatedEmployees = computed(() => employeeStore.nominatedEmployee || []);
 
+    // loading ng Nominations table (kapareho ng :loading ng ibang tables)
+    const tableLoading = ref(false);
+
     async function loadNominatedEmployees() {
-      await employeeStore.fetchEmployeeListNominated(scheduleId);
+      tableLoading.value = true;
+      try {
+        await employeeStore.fetchEmployeeListNominated(scheduleId);
+      } finally {
+        tableLoading.value = false;
+      }
     }
 
     // =====================================================
@@ -1241,6 +1252,7 @@ export default defineComponent({
 
       nominatedEmployees,
       nominatedColumns,
+      tableLoading,
 
       deleteNominatedEmployee,
       truncateText,
@@ -2119,6 +2131,7 @@ export default defineComponent({
 }
 
 @media (max-width: 560px) {
+
   .stat-grid,
   .detail-grid {
     grid-template-columns: minmax(0, 1fr);

@@ -141,12 +141,13 @@
             <!-- SOURCE (DROPDOWN) -->
 
             <LabeledField label="Source">
-              <q-select v-model="eventForm.source_name" outlined dense emit-value map-options
-                :options="sourceOptions" placeholder="Select Source" class="custom-input"
+              <q-select v-model="eventForm.source_name" outlined dense emit-value map-options :options="sourceOptions"
+                placeholder="Select Source" class="custom-input"
                 :display-value="eventForm.source_name ? undefined : 'Select Source'" />
 
               <div v-if="eventForm.source_name" class="source-hint">
-                {{ eventForm.source_name === 'internal' ? 'Training conducted by HRDD' : 'Training through Concerned Office' }}
+                {{ eventForm.source_name === 'internal' ? 'Training conducted by HRDD' : 'Training through Concerned
+                Office' }}
               </div>
             </LabeledField>
 
@@ -154,21 +155,20 @@
               <q-input v-model.number="eventForm.hours" type="number" outlined dense min="0"
                 placeholder="Enter number of hours" class="custom-input" />
             </LabeledField>
-            
-           <LabeledField label="Qualifications">
 
-            <q-input v-model="eventForm.qualifications" outlined dense type="text" rows="2"
-              placeholder="Enter qualifications" class="custom-input" />
-          </LabeledField>
+            <LabeledField label="Qualifications">
+
+              <q-input v-model="eventForm.qualifications" outlined dense type="text" rows="2"
+                placeholder="Enter qualifications" class="custom-input" />
+            </LabeledField>
 
 
             <LabeledField label="fee">
-               <q-input v-model="eventForm.fee" outlined dense placeholder="fee"
-                class="custom-input" />
+              <q-input v-model="eventForm.fee" outlined dense placeholder="fee" class="custom-input" />
             </LabeledField>
 
           </div>
-               <div class="section-divider"></div>
+          <div class="section-divider"></div>
           <!-- RESOURCE SPEAKER -->
           <LabeledField label="Resource Speaker" class="speaker-group">
             <div v-for="(speaker, index) in eventForm.speakers" :key="speaker.id" class="speaker-row">
@@ -274,12 +274,12 @@
                   <div class="time-column">
                     <div class="time-inputs">
                       <!-- START TIME (q-time picker, 24hr storage) -->
-                      <q-input :model-value="formatTimeDisplay(schedule.morning_in)" outlined dense
+                      <q-input :model-value="formatTimeDisplay(schedule.time_in_from)" outlined dense
                         placeholder="Morning In" class="time-input">
                         <template #append>
                           <q-icon name="access_time" class="time-picker-icon">
                             <q-popup-proxy cover transition-show="scale" transition-hide="scale">
-                              <q-time v-model="schedule.morning_in" mask="HH:mm" color="green">
+                              <q-time v-model="schedule.time_in_from" mask="HH:mm" color="green">
                                 <div class="row items-center justify-end">
                                   <q-btn v-close-popup label="Close" color="green" flat no-caps />
                                 </div>
@@ -289,13 +289,13 @@
                         </template>
                       </q-input>
 
-                          <!-- START TIME (q-time picker, 24hr storage) -->
-                      <q-input :model-value="formatTimeDisplay(schedule.morning_out)" outlined dense 
+                      <!-- START TIME (q-time picker, 24hr storage) -->
+                      <q-input :model-value="formatTimeDisplay(schedule.time_in_to)" outlined dense
                         placeholder="Morning Out" class="time-input">
                         <template #append>
                           <q-icon name="access_time" class="time-picker-icon">
                             <q-popup-proxy cover transition-show="scale" transition-hide="scale">
-                              <q-time v-model="schedule.morning_out" mask="HH:mm" color="green">
+                              <q-time v-model="schedule.time_in_to" mask="HH:mm" color="green">
                                 <div class="row items-center justify-end">
                                   <q-btn v-close-popup label="Close" color="green" flat no-caps />
                                 </div>
@@ -308,12 +308,12 @@
                       <span class="time-separator">-</span>
 
                       <!-- END TIME (q-time picker, 24hr storage) -->
-                      <q-input :model-value="formatTimeDisplay(schedule.afternoon_in)" outlined dense
+                      <q-input :model-value="formatTimeDisplay(schedule.time_out_from)" outlined dense
                         placeholder="Afternoon In" class="time-input">
                         <template #append>
                           <q-icon name="access_time" class="time-picker-icon">
                             <q-popup-proxy cover transition-show="scale" transition-hide="scale">
-                              <q-time v-model="schedule.afternoon_in" mask="HH:mm" color="green">
+                              <q-time v-model="schedule.time_out_from" mask="HH:mm" color="green">
                                 <div class="row items-center justify-end">
                                   <q-btn v-close-popup label="Close" color="green" flat no-caps />
                                 </div>
@@ -322,12 +322,12 @@
                           </q-icon>
                         </template>
                       </q-input>
-                       <q-input :model-value="formatTimeDisplay(schedule.afternoon_out)" outlined dense 
+                      <q-input :model-value="formatTimeDisplay(schedule.time_out_to)" outlined dense
                         placeholder="Afternoon Out" class="time-input">
                         <template #append>
                           <q-icon name="access_time" class="time-picker-icon">
                             <q-popup-proxy cover transition-show="scale" transition-hide="scale">
-                              <q-time v-model="schedule.afternoon_out" mask="HH:mm" color="green">
+                              <q-time v-model="schedule.time_out_to" mask="HH:mm" color="green">
                                 <div class="row items-center justify-end">
                                   <q-btn v-close-popup label="Close" color="green" flat no-caps />
                                 </div>
@@ -989,8 +989,8 @@ export default defineComponent({
       type_name: null,
       venue_name: "",
       mode_name: null,
-      competencies: [], 
-      hours:null,
+      competencies: [],
+      hours: null,
       speakers: [
         {
           id: Date.now(),
@@ -1520,11 +1520,11 @@ export default defineComponent({
       selectedOffices.value.forEach((office) => {
         office._attendees = isNaN(count) ? 0 : count;
       });
-        //  Notify.create({
-        //   type: "warning",
-        //   message: "Please enter an event title first.",
-        //   position: "top",
-        // });
+      //  Notify.create({
+      //   type: "warning",
+      //   message: "Please enter an event title first.",
+      //   position: "top",
+      // });
 
       Notify.create({
         type: "positive",
@@ -1656,35 +1656,35 @@ export default defineComponent({
       }
 
       // Build payload according to API expectations
-    const payload = {
-      title_name: eventForm.value.title_name,
-      category_name: eventForm.value.category_name,
-      intervention_name: eventForm.value.intervention_name,
-      type_name: eventForm.value.type_name,
-      source_name: eventForm.value.source_name,
-      qualifications: eventForm.value.qualifications || null,
-      hours: eventForm.value.hours,
-      venue_name: eventForm.value.venue_name,
-      mode_name: eventForm.value.mode_name,
-      fee: eventForm.value.fee,
-      ...buildCompetenciesPayload(eventForm.value.competencies), // ← spread, hindi nested key
-      office: eventForm.value.departments.map((department) => ({
-        office_name: department.name,
-      })),
-      speaker: eventForm.value.speakers
-        .filter((speaker) => speaker.name.trim())
-        .map((speaker) => ({
-          speaker_name: speaker.name,
-          agency_name: speaker.agency,
+      const payload = {
+        title_name: eventForm.value.title_name,
+        category_name: eventForm.value.category_name,
+        intervention_name: eventForm.value.intervention_name,
+        type_name: eventForm.value.type_name,
+        source_name: eventForm.value.source_name,
+        qualifications: eventForm.value.qualifications || null,
+        hours: eventForm.value.hours,
+        venue_name: eventForm.value.venue_name,
+        mode_name: eventForm.value.mode_name,
+        fee: eventForm.value.fee,
+        ...buildCompetenciesPayload(eventForm.value.competencies), // ← spread, hindi nested key
+        office: eventForm.value.departments.map((department) => ({
+          office_name: department.name,
         })),
-      DateTime: eventForm.value.schedules.map((schedule) => ({
-        schedule_date: schedule.rawDate,
-        morning_in: formatTimeDisplay(schedule.morning_in),
-        morning_out: formatTimeDisplay(schedule.morning_out),
-        afternoon_in: formatTimeDisplay(schedule.afternoon_in),
-        afternoon_out: formatTimeDisplay(schedule.afternoon_out),
-      })),
-    };
+        speaker: eventForm.value.speakers
+          .filter((speaker) => speaker.name.trim())
+          .map((speaker) => ({
+            speaker_name: speaker.name,
+            agency_name: speaker.agency,
+          })),
+        DateTime: eventForm.value.schedules.map((schedule) => ({
+          schedule_date: schedule.rawDate,
+          time_in_from: formatTimeDisplay(schedule.time_in_from),
+          time_in_to: formatTimeDisplay(schedule.time_in_to),
+          time_out_from: formatTimeDisplay(schedule.time_out_from),
+          time_out_to: formatTimeDisplay(schedule.time_out_to),
+        })),
+      };
 
       eventStore.clearError();
       saving.value = true;

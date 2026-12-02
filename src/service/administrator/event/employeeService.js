@@ -63,3 +63,26 @@ export const  event_participant_certificate = (params = {}) => {
 
 export const preview_image_signed = (formRecordId, slug) =>
   api.get(`erms/${slug}/image/${formRecordId}`, { responseType: "blob" });
+
+
+
+export const  employee_assessment = (params = {}) => {
+  return api.get(`event/employee/list/assessment`,{ params });
+};
+
+
+// assessment
+
+// submit
+export const assessment_submit = (assessmentId, payload) =>
+  api.post(`erms/assessment/${assessmentId}/submit`, payload);
+
+// answer assessment
+export const assessment_get_employee = (assessmentId) =>
+  api.get(`erms/assessment/${assessmentId}`);
+
+// view result
+export const assessment_result = (assessmentId, nominatedEmployeeId) =>
+  api.get(`erms/assessment/${assessmentId}/result`, {
+    params: { nominated_employee_id: nominatedEmployeeId },
+  });

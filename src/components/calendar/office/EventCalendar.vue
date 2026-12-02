@@ -20,6 +20,9 @@
     <div class="ec-body">
       <!-- SIDEBAR -->
       <aside class="ec-side">
+        <!-- BAGO: Overview (fullscreen board) button -->
+        <q-btn outline no-caps dense color="green-7" class="ec-overview" label="Overview" @click="openBoard" />
+
         <q-date v-model="selectedDate" mask="YYYY-MM-DD" minimal flat first-day-of-week="1" color="green-7"
           :events="eventDatesForPicker" event-color="green-5" class="ec-mini" @navigation="onMiniNavigate" />
 
@@ -105,8 +108,8 @@
           <div class="ec-days">
             <div v-for="d in activeSeg.days" :key="d.date" class="ec-day-row">
               <strong>{{ fmtLong(d.date) }}</strong>
-              <span v-if="d.am">AM: {{ d.am }}</span>
-              <span v-if="d.pm">PM: {{ d.pm }}</span>
+              <span v-if="d.am">Time In: {{ d.am }}</span>
+              <span v-if="d.pm">Time Out: {{ d.pm }}</span>
             </div>
           </div>
         </q-card-section>
@@ -125,26 +128,151 @@
         </q-list>
         <!-- ACTIONS (detalye lang) -->
         <q-card-actions v-if="activeSeg" align="right" class="ec-dialog-actions">
-          <!-- <q-btn flat no-caps label="Close" @click="dialogOpen = false" /> -->
           <q-btn unelevated no-caps color="green-7" label="View Details" @click="viewEvent" />
         </q-card-actions>
       </q-card>
+    </q-dialog>
+
+    <!-- =====================================================
+         BAGO: FULLSCREEN BOARD
+         Kaliwa: mini calendar. Kanan: isang column bawat status,
+         ang mga event ay naka-grupo ayon sa petsa.
+    ====================================================== -->
+    <q-dialog v-model="boardOpen" maximized transition-show="fade" transition-hide="fade" @hide="boardDay = null">
+      <div class="ecb">
+        <header class="ecb-head">
+          <div>
+            <h2 class="ecb-title">{{ monthTitle }}</h2>
+            <p class="ecb-sub">{{ boardDay ? fmtLong(boardDay) : 'All events this month' }}</p>
+          </div>
+
+          <q-space />
+
+          <q-btn v-if="boardDay" outline no-caps dense class="ecb-btn" label="Show whole month"
+            @click="boardDay = null" />
+          <q-btn outline no-caps dense class="ecb-btn" label="Today" @click="goToday" />
+          <q-btn outline no-caps dense color="red-7" class="ecb-btn" label="Back to Calendar" @click="closeBoard" />
+        </header>
+
+        <div class="ecb-body">
+          <!-- ISANG loading lang para sa buong board (fetch o paglipat) -->
+          <div v-if="pending > 0 || transitioning" class="ecb-loading">
+            <LoadingStatePage :message="transitionMessage" />
+          </div>
+
+          <!-- KALIWA: Total Events + mini calendar -->
+          <div class="ecb-col ecb-col--side">
+            <div class="ecb-stat">
+              <div class="ecb-stat-icon" :style="{ background: totalCard.gradient }">
+                <q-icon :name="totalCard.icon" size="26px" />
+              </div>
+
+              <div class="ecb-stat-content">
+                <div class="ecb-stat-label">Total Events</div>
+                <div class="ecb-stat-value">{{ boardTotal }}</div>
+                <div class="ecb-stat-change">
+                  <q-icon name="calendar_month" size="13px" />
+                  {{ monthTitle }}
+                </div>
+              </div>
+
+              <button type="button" class="ecb-stat-arrow"
+                :style="{ color: totalCard.arrow, background: totalCard.arrowBg }" aria-label="View all events"
+                @click="goToStatus(totalCard.link)">
+                <q-icon name="north_east" size="17px" />
+              </button>
+            </div>
+
+            <div class="ecb-picker">
+              <q-date ref="boardPicker" :model-value="boardDay" mask="YYYY-MM-DD" minimal flat first-day-of-week="1"
+                color="green-7" :default-year-month="selectedDate.slice(0, 7).replace('-', '/')"
+                :events="eventDatesForBoard" event-color="green-5" class="ecb-mini"
+                @update:model-value="onBoardPick" @navigation="onMiniNavigate" />
+
+              <p class="ecb-hint">Click a date to see only that day. Click it again to go back to the whole month.</p>
+            </div>
+          </div>
+
+          <!-- STATUS COLUMNS: stat card sa taas, listahan sa ilalim -->
+          <div v-for="col in boardColumns" :key="col.value" class="ecb-col" :style="{ '--c': col.color }">
+            <div class="ecb-stat">
+              <div class="ecb-stat-icon" :style="{ background: col.gradient }">
+                <q-icon :name="col.icon" size="26px" />
+              </div>
+
+              <div class="ecb-stat-content">
+                <div class="ecb-stat-label">{{ col.label }}</div>
+                <div class="ecb-stat-value">{{ col.count }}</div>
+              </div>
+
+              <button type="button" class="ecb-stat-arrow" :style="{ color: col.arrow, background: col.arrowBg }"
+                :aria-label="`View ${col.label.toLowerCase()} events`" @click="goToStatus(col.link)">
+                <q-icon name="north_east" size="17px" />
+              </button>
+            </div>
+
+            <div class="ecb-col-body">
+              <p v-if="!col.groups.length" class="ecb-empty">
+                No {{ col.label.toLowerCase() }} events {{ boardDay ? 'on this day' : `in ${monthTitle}` }}
+              </p>
+
+              <div v-for="g in col.groups" :key="g.key" class="ecb-group">
+                <!-- Wed 2 ... thru 3 -->
+                <div class="ecb-date" :class="{ 'ecb-date--range': g.multi }">
+                  <div class="ecb-date-pt">
+                    <span class="ecb-wd">{{ g.weekday }}</span>
+                    <span class="ecb-dn">{{ g.day }}</span>
+                  </div>
+
+                  <template v-if="g.multi">
+                    <span class="ecb-rail"></span>
+                    <div class="ecb-date-pt">
+                      <span class="ecb-wd">thru{{ g.endMonth ? ` ${g.endMonth}` : '' }}</span>
+                      <span class="ecb-dn ecb-dn--end">{{ g.endDay }}</span>
+                    </div>
+                  </template>
+                </div>
+
+                <div class="ecb-items">
+                  <article v-for="e in g.items" :key="e.key" class="ecb-card" role="button" tabindex="0"
+                    @click="goToEvent(e)" @keydown.enter="goToEvent(e)">
+                    <h3 class="ecb-card-title">{{ e.title }}</h3>
+                    <div v-if="e.venue" class="ecb-meta">
+                      <q-icon name="place" size="14px" />
+                      <span>{{ e.venue }}</span>
+                    </div>
+                    <div v-if="e.times.some((t) => t.am || t.pm)" class="ecb-times">
+                      <div v-for="t in e.times" :key="t.key" class="ecb-time-row">
+                        <span v-if="t.label" class="ecb-time-day">{{ t.label }}</span>
+                        <span v-if="t.am"><b>Time In</b> {{ t.am }}</span>
+                        <span v-if="t.pm"><b>Time Out</b> {{ t.pm }}</span>
+                      </div>
+                    </div>
+                  </article>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </q-dialog>
   </div>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { QCalendarMonth } from '@quasar/quasar-ui-qcalendar'
 import '@quasar/quasar-ui-qcalendar/dist/index.css'
 // Ayusin ang path kung iba ang lokasyon ng store mo
 // import { useDashboardStore } from 'src/stores/administrator/dashboard/dashboardStore'
 import { useDashboardStore } from 'src/stores/office/dashboardStore'
+// Ayusin ang path kung iba ang lokasyon ng LoadingStatePage mo
+import LoadingStatePage from 'src/components/LoadingStatePage.vue'
 
 const store = useDashboardStore()
 
 // Lumalabas kapag may na-click na event (para magamit ng parent, hal. router.push)
-const emit = defineEmits(['event-click', 'view-event', 'month-change'])
+const emit = defineEmits(['event-click', 'view-event', 'month-change', 'status-click'])
 
 const calendar = ref(null)
 const selectedDate = ref(new Date().toLocaleDateString('en-CA')) // YYYY-MM-DD (local)
@@ -205,6 +333,14 @@ const toIso = (str) => {
   return null
 }
 
+// Pamagat ng buwan para sa fullscreen board
+const monthTitle = computed(() =>
+  new Date(`${selectedDate.value.slice(0, 7)}-01T00:00:00`).toLocaleDateString('en-PH', {
+    month: 'long',
+    year: 'numeric',
+  })
+)
+
 /* ---------- EVENTS (mula sa API) ---------- */
 const eventMap = ref({}) // key: `${scheduleId}-${dateTimeId}` -> iwas duplicate
 const events = computed(() => Object.values(eventMap.value))
@@ -245,8 +381,8 @@ const loadMonth = async (year, month) => {
         status: normalizeStatus(s.computedStatus),
         eventId: s.event_id,
         venue: s.venue_name || '',
-        am: d.morning_in && d.morning_out ? `${d.morning_in} - ${d.morning_out}` : '',
-        pm: d.afternoon_in && d.afternoon_out ? `${d.afternoon_in} - ${d.afternoon_out}` : '',
+        am: d.time_in_from && d.time_in_to ? `${d.time_in_from} - ${d.time_in_to}` : '',
+        pm: d.time_out_from && d.time_out_to ? `${d.time_out_from} - ${d.time_out_to}` : '',
       }
     })
   })
@@ -258,8 +394,8 @@ const viewEvent = () => {
   emit('view-event', activeSeg.value)
   dialogOpen.value = false
 }
-// Kukunin ang buwan na nakikita + nakaraan + susunod (para lumabas din ang
-// mga araw ng kalapit na buwan sa grid). Naka-cache, kaya bago lang ang ifi-fetch.
+
+// Kukunin ang buwan na nakikita. Naka-cache, kaya bago lang ang ifi-fetch.
 watch(
   () => selectedDate.value.slice(0, 7),
   () => {
@@ -269,7 +405,6 @@ watch(
   },
   { immediate: true }
 )
-
 
 const visibleEvents = computed(() =>
   events.value.filter((e) => activeStatuses.value.includes(e.status))
@@ -286,9 +421,10 @@ const eventDatesForPicker = computed(() =>
    Ang magkakasunod na araw ng iisang schedule ay ginagawang ISANG bar. */
 const MAX_LANES = 3 // ilang bar ang nakikita bawat linggo, ang iba ay "+n more"
 
-const segments = computed(() => {
+// Pinagsasama ang magkakasunod na araw ng iisang schedule bilang ISANG "run"
+const makeRuns = (source) => {
   const groups = {}
-  visibleEvents.value.forEach((e) => {
+  source.forEach((e) => {
     if (!groups[e.scheduleId]) groups[e.scheduleId] = []
     groups[e.scheduleId].push(e)
   })
@@ -318,7 +454,11 @@ const segments = computed(() => {
     })
   })
 
-  return runs.map((r) => ({
+  return runs
+}
+
+const segments = computed(() =>
+  makeRuns(visibleEvents.value).map((r) => ({
     ...r,
     tooltip: [
       r.title,
@@ -329,7 +469,7 @@ const segments = computed(() => {
       .filter(Boolean)
       .join('\n'),
   }))
-})
+)
 
 // dates = 7 na petsa (YYYY-MM-DD) ng isang linggo, Lunes-Linggo
 const weekLayout = (dates) => {
@@ -416,6 +556,196 @@ const resetDialog = () => {
   dayDate.value = null
 }
 
+/* ---------- FULLSCREEN BOARD ---------- */
+// Naka-save sa sessionStorage para hindi mawala ang fullscreen kapag nag-refresh ang browser
+const FS_KEY = 'officeEventCalendar.fullscreen'
+const readFullscreen = () => {
+  try {
+    return sessionStorage.getItem(FS_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+const writeFullscreen = (on) => {
+  try {
+    if (on) sessionStorage.setItem(FS_KEY, '1')
+    else sessionStorage.removeItem(FS_KEY)
+  } catch {
+    /* private mode, atbp. - hayaan lang */
+  }
+}
+
+const boardOpen = ref(readFullscreen()) // buksan agad kung fullscreen ang huli
+watch(boardOpen, writeFullscreen)
+
+// Kapag umalis sa dashboard (hal. nag-click ng event card), i-reset para
+// hindi mag-fullscreen agad pagbalik sa dashboard.
+// Hindi ito tatakbo sa refresh, kaya ito ang nagpapanatili ng fullscreen.
+onBeforeUnmount(() => writeFullscreen(false))
+
+const boardDay = ref(null) // null = buong buwan, 'YYYY-MM-DD' = isang araw lang
+const boardPicker = ref(null)
+
+// Loading habang nagbubukas / nagsasara ang board
+const transitioning = ref(false)
+const transitionMessage = ref('Loading events...')
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+const openBoard = async () => {
+  boardDay.value = null
+  transitionMessage.value = 'Loading events...'
+  transitioning.value = true
+  boardOpen.value = true
+  await wait(600)
+  transitioning.value = false
+}
+
+const closeBoard = async () => {
+  transitionMessage.value = 'Returning to calendar...'
+  transitioning.value = true
+  await wait(500)
+  boardOpen.value = false
+  transitioning.value = false
+}
+
+// Pumili ng petsa sa mini calendar. Kapag ni-click ulit ang napili (null), balik sa buong buwan.
+const onBoardPick = (val) => {
+  if (!val) {
+    boardDay.value = null
+    return
+  }
+  boardDay.value = val
+  selectedDate.value = val
+}
+
+// Sa board, lahat ng status ay ipinapakita (ang column na mismo ang filter)
+const eventDatesForBoard = computed(() => events.value.map((e) => e.date.replace(/-/g, '/')))
+
+const weekdayOf = (iso) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString('en-PH', { weekday: 'short' })
+
+const monthShort = (iso) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString('en-PH', { month: 'short' })
+
+// Itsura ng stat card ng bawat column (kapareho ng stat cards sa dashboard)
+// link = value na tinatanggap ng goToEvents(status) sa DashboardPage
+const CARD_META = {
+  total: {
+    icon: 'event',
+    gradient: 'linear-gradient(135deg, #11998E, #38EF7D)',
+    arrow: '#15a64b',
+    arrowBg: '#effaf1',
+    link: undefined,
+  },
+  upcoming: {
+    icon: 'upcoming',
+    gradient: 'linear-gradient(135deg, #ffbe35, #f4a900)',
+    arrow: '#e5a000',
+    arrowBg: '#fff8e8',
+    link: 'up-coming',
+  },
+  ongoing: {
+    icon: 'pending_actions',
+    gradient: 'linear-gradient(135deg, #12a34a, #12a34a)',
+    arrow: '#8248d5',
+    arrowBg: '#f6f0ff',
+    link: 'ongoing',
+  },
+  completed: {
+    icon: 'task_alt',
+    gradient: 'linear-gradient(135deg, #159bf0, #0879d8)',
+    arrow: '#158de0',
+    arrowBg: '#eef8ff',
+    link: 'complete',
+  },
+}
+const totalCard = CARD_META.total
+
+// Oras ng event. Kung pareho ang oras sa lahat ng araw, isang beses lang ipapakita.
+const timeRows = (seg) => {
+  const first = seg.days[0]
+  const same = seg.days.every((d) => d.am === first.am && d.pm === first.pm)
+  if (same) return [{ key: 'all', label: '', am: first.am, pm: first.pm }]
+  return seg.days.map((d) => ({
+    key: d.date,
+    label: `${weekdayOf(d.date)} ${Number(d.date.slice(8))}`,
+    am: d.am,
+    pm: d.pm,
+  }))
+}
+
+const boardColumns = computed(() => {
+  const month = selectedDate.value.slice(0, 7)
+  const day = boardDay.value
+
+  return statuses.map((s) => {
+    // ISANG card bawat schedule (hindi bawat araw), kahit multi-day
+    const runs = makeRuns(events.value.filter((e) => e.status === s.value))
+      .filter((r) =>
+        day ? r.start <= day && r.end >= day : r.start.slice(0, 7) <= month && r.end.slice(0, 7) >= month
+      )
+      .sort(
+        (a, b) =>
+          a.start.localeCompare(b.start) || a.end.localeCompare(b.end) || a.title.localeCompare(b.title)
+      )
+
+    // i-grupo ang mga card na pareho ang simula at dulo ng petsa
+    const groups = []
+    runs.forEach((r) => {
+      const key = `${r.start}|${r.end}`
+      let g = groups[groups.length - 1]
+      if (!g || g.key !== key) {
+        g = {
+          key,
+          weekday: weekdayOf(r.start),
+          day: Number(r.start.slice(8)),
+          multi: r.end !== r.start,
+          endDay: Number(r.end.slice(8)),
+          // ipakita ang buwan ng dulo kung iba sa buwan ng simula
+          endMonth: r.end.slice(0, 7) !== r.start.slice(0, 7) ? monthShort(r.end) : '',
+          items: [],
+        }
+        groups.push(g)
+      }
+      g.items.push({ ...r, times: timeRows(r) })
+    })
+
+    return {
+      ...s,
+      ...CARD_META[s.value],
+      groups,
+      count: new Set(runs.map((r) => r.scheduleId)).size,
+    }
+  })
+})
+
+const boardTotal = computed(
+  () =>
+    new Set(
+      boardColumns.value.flatMap((c) => c.groups.flatMap((g) => g.items.map((e) => e.scheduleId)))
+    ).size
+)
+
+// Arrow ng stat card: ang parent ang magbubukas ng listahan ng events (goToEvents sa DashboardPage)
+const goToStatus = async (link) => {
+  transitionMessage.value = 'Opening events...'
+  transitioning.value = true
+  await wait(400)
+  emit('status-click', link)
+  boardOpen.value = false
+  transitioning.value = false
+}
+
+// Ang parent ang bahala sa router.push (onViewEvent sa DashboardPage)
+const goToEvent = async (e) => {
+  transitionMessage.value = 'Opening event...'
+  transitioning.value = true
+  await wait(400)
+  emit('view-event', e)
+  boardOpen.value = false
+  transitioning.value = false
+}
+
 /* ---------- HEAT MAP ---------- */
 const maxCount = computed(() => {
   const counts = {}
@@ -445,9 +775,17 @@ const onMiniNavigate = ({ year, month }) => {
   const day = Math.min(d, lastDay)
 
   selectedDate.value = `${year}-${pad(month)}-${pad(day)}`
+  boardDay.value = null // lumipat ng buwan, kaya balik sa buong buwan
 }
 
-const goToday = () => calendar.value?.moveToToday()
+const goToday = () => {
+  const today = new Date().toLocaleDateString('en-CA')
+  selectedDate.value = today
+  boardDay.value = null
+  // ilipat din ang view ng mini calendar sa fullscreen board
+  const [y, m] = today.split('-').map(Number)
+  boardPicker.value?.setCalendarTo(y, m)
+}
 </script>
 
 <style scoped>
@@ -489,7 +827,6 @@ const goToday = () => calendar.value?.moveToToday()
 .ec-toggle {
   border: 1px solid var(--ec-border);
   border-radius: 8px;
-
 }
 
 .ec-today {
@@ -512,6 +849,13 @@ const goToday = () => calendar.value?.moveToToday()
   border-radius: 12px;
   padding: 12px;
   height: 100%;
+}
+
+/* Overview button */
+.ec-overview {
+  width: 100%;
+  margin-bottom: 12px;
+  border-radius: 8px;
 }
 
 /* q-date may minimum na 290px ang lapad, kaya 320px ang sidebar */
@@ -710,6 +1054,360 @@ const goToday = () => calendar.value?.moveToToday()
 
   .ec-side {
     max-width: 320px;
+  }
+}
+
+/* =========================================================
+   FULLSCREEN BOARD
+   Naka-teleport ang q-dialog sa labas ng .ec, kaya dito
+   nakadeklara ang sariling CSS variables.
+========================================================= */
+.ecb {
+  --b-border: #dfe7e2;
+  --b-text: #243b4c;
+  --b-muted: #74848c;
+  --b-panel: #eaf0ec;
+  --b-shadow: 0 3px 12px rgba(30, 70, 42, 0.055);
+
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: #f6f8f7;
+  color: var(--b-text);
+}
+
+/* HEADER */
+.ecb-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 24px 14px;
+}
+
+.ecb-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.ecb-sub {
+  margin: 4px 0 0;
+  color: var(--b-muted);
+  font-size: 13px;
+}
+
+.ecb-btn {
+  border-color: var(--b-border);
+  border-radius: 8px;
+  padding: 0 12px;
+  background: #fff;
+}
+
+/* BODY: 320px (calendar) + 3 status columns */
+.ecb-body {
+  position: relative; /* para sa .ecb-loading overlay */
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 320px repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding: 0 24px 24px;
+}
+
+.ecb-col {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* STAT CARD (kapareho ng dashboard) */
+.ecb-stat {
+  position: relative;
+  flex: none;
+  min-height: 116px;
+  display: flex;
+  align-items: center;
+  padding: 18px;
+  border-radius: 13px;
+  background: #ffffff;
+  box-shadow: var(--b-shadow);
+}
+
+.ecb-stat-icon {
+  width: 62px;
+  height: 62px;
+  min-width: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 13px;
+  color: #ffffff;
+}
+
+.ecb-stat-content {
+  margin-left: 15px;
+}
+
+.ecb-stat-label {
+  color: #687a83;
+  font-size: 12px;
+}
+
+.ecb-stat-value {
+  margin-top: 2px;
+  color: #14283b;
+  font-size: 27px;
+  line-height: 1.1;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.ecb-stat-change {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 5px;
+  color: #12a34a;
+  font-size: 10px;
+}
+
+.ecb-stat-arrow {
+  position: absolute;
+  right: 15px;
+  bottom: 15px;
+  width: 29px;
+  height: 29px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.ecb-stat-arrow:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+/* MINI CALENDAR
+   q-date may minimum na 290px ang lapad: 320 - 2 * 12 padding = 296px */
+.ecb-picker {
+  padding: 12px;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: var(--b-shadow);
+}
+
+.ecb-mini {
+  width: 100%;
+  max-width: 100%;
+  box-shadow: none;
+}
+
+.ecb-hint {
+  margin: 10px 4px 2px;
+  color: var(--b-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* LOADING: tinatakpan ang buong board (LoadingStatePage component) */
+.ecb-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f6f8f7;
+}
+
+/* LISTAHAN SA IBABA NG STAT CARD */
+.ecb-col-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 10px 10px;
+  border-radius: 13px;
+  background: var(--b-panel);
+}
+
+.ecb-empty {
+  margin: 28px 8px;
+  color: var(--b-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* petsa sa kaliwa, mga card sa kanan */
+.ecb-group {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px 0 4px;
+}
+
+.ecb-group+.ecb-group {
+  border-top: 1px solid var(--b-border);
+}
+
+.ecb-date {
+  position: sticky;
+  top: 8px;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* multi-day: buong taas ng group, may linya mula simula hanggang dulo */
+.ecb-date--range {
+  position: static;
+  align-self: stretch;
+  padding-bottom: 8px;
+}
+
+.ecb-date-pt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ecb-rail {
+  flex: 1;
+  width: 2px;
+  min-height: 14px;
+  margin: 6px 0;
+  border-radius: 2px;
+  background: var(--c);
+  opacity: 0.35;
+}
+
+.ecb-dn--end {
+  font-size: 18px;
+}
+
+.ecb-wd {
+  color: var(--b-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ecb-dn {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.ecb-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+.ecb-card {
+  padding: 10px 12px;
+  border: 1px solid var(--b-border);
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.ecb-card:hover {
+  border-color: var(--c);
+}
+
+.ecb-card:focus-visible {
+  outline: 2px solid var(--c);
+  outline-offset: 2px;
+}
+
+.ecb-card-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.ecb-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  color: var(--b-muted);
+  font-size: 12px;
+}
+
+.ecb-times {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--b-border);
+  color: var(--b-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ecb-time-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ecb-time-day {
+  color: var(--b-text);
+  font-weight: 600;
+}
+
+.ecb-times b {
+  display: inline-block;
+  min-width: 64px;
+  white-space: nowrap;
+  color: var(--c);
+  font-weight: 700;
+}
+
+/* BOARD RESPONSIVE */
+@media (max-width: 1100px) {
+  .ecb-body {
+    grid-template-columns: repeat(3, minmax(260px, 1fr));
+    align-content: start;
+    overflow: auto;
+  }
+
+  .ecb-col--side {
+    grid-column: 1 / -1;
+    max-width: 320px;
+  }
+
+  .ecb-col-body {
+    max-height: 60vh;
+  }
+}
+
+@media (max-width: 700px) {
+  .ecb-head {
+    padding: 12px 14px 10px;
+  }
+
+  .ecb-title {
+    font-size: 20px;
+  }
+
+  .ecb-body {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 14px 16px;
   }
 }
 </style>

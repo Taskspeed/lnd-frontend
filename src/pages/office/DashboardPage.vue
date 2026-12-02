@@ -52,33 +52,13 @@
         </div>
       </q-card>
 
-      <!-- Participants -->
-      <q-card flat class="stat-card stat-card-link" tabindex="0" v-ripple @click="goToEvents('complete')"
-        @keydown.enter="goToEvents('complete')">
-        <div class="stat-icon stat-icon-blue">
-          <q-icon name="groups" size="26px" />
-        </div>
 
-        <div class="stat-content">
-          <div class="stat-label">Complete</div>
-          <div class="stat-value">{{ loading ? "..." : stats.completed }}</div>
-
-          <!-- <div class="stat-change stat-change-blue">
-            <q-icon name="arrow_upward" size="13px" />
-            +128 this month
-          </div> -->
-        </div>
-
-        <div class="stat-arrow stat-arrow-blue">
-          <q-icon name="north_east" size="17px" />
-        </div>
-      </q-card>
 
       <!-- Certificates -->
       <q-card flat class="stat-card stat-card-link" tabindex="0" v-ripple @click="goToEvents('up-coming')"
         @keydown.enter="goToEvents('up-coming')">
         <div class="stat-icon stat-icon-yellow">
-          <q-icon name="workspace_premium" size="26px" />
+          <q-icon name="upcoming" size="26px" />
         </div>
 
         <div class="stat-content">
@@ -100,7 +80,7 @@
       <q-card flat class="stat-card stat-card-link" tabindex="0" v-ripple @click="goToEvents('ongoing')"
         @keydown.enter="goToEvents('ongoing')">
         <div class="stat-icon stat-icon-purple">
-          <q-icon name="assignment" size="26px" />
+          <q-icon name="pending_actions" size="26px" />
         </div>
 
         <div class="stat-content">
@@ -114,6 +94,27 @@
         </div>
 
         <div class="stat-arrow stat-arrow-purple">
+          <q-icon name="north_east" size="17px" />
+        </div>
+      </q-card>
+            <!-- Participants -->
+      <q-card flat class="stat-card stat-card-link" tabindex="0" v-ripple @click="goToEvents('complete')"
+        @keydown.enter="goToEvents('complete')">
+        <div class="stat-icon stat-icon-blue">
+          <q-icon name="task_alt" size="26px" />
+        </div>
+
+        <div class="stat-content">
+          <div class="stat-label">Complete</div>
+          <div class="stat-value">{{ loading ? "..." : stats.completed }}</div>
+
+          <!-- <div class="stat-change stat-change-blue">
+            <q-icon name="arrow_upward" size="13px" />
+            +128 this month
+          </div> -->
+        </div>
+
+        <div class="stat-arrow stat-arrow-blue">
           <q-icon name="north_east" size="17px" />
         </div>
       </q-card>
@@ -147,7 +148,7 @@
               <q-btn outline no-caps dense label="Today" class="today-btn" />
             </div>
           </div> -->
-   <EventCalendar @view-event="onViewEvent" @month-change="onMonthChange" />
+<EventCalendar @view-event="onViewEvent" @month-change="onMonthChange" @status-click="goToEvents" />
 
         </q-card>
 
@@ -414,7 +415,7 @@ export default defineComponent({
 }
 
 .stat-icon-purple {
-  background: linear-gradient(135deg, #8e52df, #7341c9);
+  background: linear-gradient(135deg, #12a34a, #12a34a);
 }
 
 .stat-content {

@@ -163,7 +163,7 @@
         <div class="schedule-table">
           <div class="schedule-table-header">
             <div class="date-column">Date</div>
-            <div class="time-column">Morning - Afternoon</div>
+            <div class="time-column">Time In  & Time Out</div>
             <div class="action-column">Action</div>
           </div>
 
@@ -177,14 +177,14 @@
 
               <div class="time-column">
                 <div class="time-inputs">
-                  <q-input :model-value="formatTimeDisplay(schedule.morning_in)" outlined dense placeholder="Morning In"
+                  <q-input :model-value="formatTimeDisplay(schedule.time_in_from)" outlined dense placeholder="Time In From"
                     class="time-input">
                     <template #append>
-                      <q-icon v-if="schedule.morning_in" name="close" class="time-picker-icon time-clear-icon"
-                        @click.stop="schedule.morning_in = null" />
+                      <q-icon v-if="schedule.time_in_from" name="close" class="time-picker-icon time-clear-icon"
+                        @click.stop="schedule.time_in_from = null" />
                       <q-icon v-else name="access_time" class="time-picker-icon">
                         <q-popup-proxy cover transition-show="scale" transition-hide="scale">
-                          <q-time v-model="schedule.morning_in" mask="HH:mm" color="green" :options="amOnly">
+                          <q-time v-model="schedule.time_in_from" mask="HH:mm" color="green" :options="amOnly">
                             <div class="row items-center justify-end">
                               <q-btn v-close-popup label="Close" color="green" flat no-caps />
                             </div>
@@ -194,14 +194,14 @@
                     </template>
                   </q-input>
 
-                  <q-input :model-value="formatTimeDisplay(schedule.morning_out)" outlined dense
-                    placeholder="Morning Out" class="time-input">
+                  <q-input :model-value="formatTimeDisplay(schedule.time_in_to)" outlined dense
+                    placeholder="Time In To" class="time-input">
                     <template #append>
-                      <q-icon v-if="schedule.morning_out" name="close" class="time-picker-icon time-clear-icon"
-                        @click.stop="schedule.morning_out = null" />
+                      <q-icon v-if="schedule.time_in_to" name="close" class="time-picker-icon time-clear-icon"
+                        @click.stop="schedule.time_in_to = null" />
                       <q-icon v-else name="access_time" class="time-picker-icon">
                         <q-popup-proxy cover transition-show="scale" transition-hide="scale">
-                          <q-time v-model="schedule.morning_out" mask="HH:mm" color="green">
+                          <q-time v-model="schedule.time_in_to" mask="HH:mm" color="green">
                             <div class="row items-center justify-end">
                               <q-btn v-close-popup label="Close" color="green" flat no-caps />
                             </div>
@@ -213,14 +213,14 @@
 
                   <span class="time-separator">-</span>
 
-                  <q-input :model-value="formatTimeDisplay(schedule.afternoon_in)" outlined dense
-                    placeholder="Afternoon In" class="time-input">
+                  <q-input :model-value="formatTimeDisplay(schedule.time_out_from)" outlined dense
+                    placeholder="Time Out From" class="time-input">
                     <template #append>
-                      <q-icon v-if="schedule.afternoon_in" name="close" class="time-picker-icon time-clear-icon"
-                        @click.stop="schedule.afternoon_in = null" />
+                      <q-icon v-if="schedule.time_out_from" name="close" class="time-picker-icon time-clear-icon"
+                        @click.stop="schedule.time_out_from = null" />
                       <q-icon v-else name="access_time" class="time-picker-icon">
                         <q-popup-proxy cover transition-show="scale" transition-hide="scale">
-                          <q-time v-model="schedule.afternoon_in" mask="HH:mm" color="green" :options="pmOnly">
+                          <q-time v-model="schedule.time_out_from" mask="HH:mm" color="green" :options="pmOnly">
                             <div class="row items-center justify-end">
                               <q-btn v-close-popup label="Close" color="green" flat no-caps />
                             </div>
@@ -229,14 +229,14 @@
                       </q-icon>
                     </template>
                   </q-input>
-                  <q-input :model-value="formatTimeDisplay(schedule.afternoon_out)" outlined dense
-                    placeholder="Afternoon Out" class="time-input">
+                  <q-input :model-value="formatTimeDisplay(schedule.time_out_to)" outlined dense
+                    placeholder="Time Out To" class="time-input">
                     <template #append>
-                      <q-icon v-if="schedule.afternoon_out" name="close" class="time-picker-icon time-clear-icon"
-                        @click.stop="schedule.afternoon_out = null" />
+                      <q-icon v-if="schedule.time_out_to" name="close" class="time-picker-icon time-clear-icon"
+                        @click.stop="schedule.time_out_to = null" />
                       <q-icon v-else name="access_time" class="time-picker-icon">
                         <q-popup-proxy cover transition-show="scale" transition-hide="scale">
-                          <q-time v-model="schedule.afternoon_out" mask="HH:mm" color="green">
+                          <q-time v-model="schedule.time_out_to" mask="HH:mm" color="green">
                             <div class="row items-center justify-end">
                               <q-btn v-close-popup label="Close" color="green" flat no-caps />
                             </div>
@@ -987,10 +987,10 @@ export default defineComponent({
         id: schedule.id || `${props.schedule.scheduleId}-${index}`,
         rawDate: schedule.rawDate || null,
         date: schedule.date || "—",
-        morning_in: schedule.morning_in || null,
-        morning_out: schedule.morning_out || null,
-        afternoon_in: schedule.afternoon_in || null,
-        afternoon_out: schedule.afternoon_out || null,
+        time_in_from: schedule.time_in_from || null,
+        time_in_to: schedule.time_in_to || null,
+        time_out_from: schedule.time_out_from || null,
+        time_out_to: schedule.time_out_to || null,
         speakers: mapSpeakers(schedule.speakers),
       })) || [],
 
@@ -1261,10 +1261,10 @@ export default defineComponent({
           rawDate: date,
           date: formatDate(date),
           // Default to 08:00 - 17:00, same as EventCreatePage
-          morning_in: existing ? existing.morning_in : "08:00",
-          morning_out: existing ? existing.morning_out : "12:00",
-          afternoon_in: existing ? existing.afternoon_in : "13:00",
-          afternoon_out: existing ? existing.afternoon_out : "17:00",
+          time_in_from: existing ? existing.time_in_from : "07:30",
+          time_in_to: existing ? existing.time_in_to : "8:00",
+          time_out_from: existing ? existing.time_out_from : "17:00",
+          time_out_to: existing ? existing.time_out_to : "17:30",
           // Keep speakers per date so they don't disappear when dates are re-applied
           speakers: existing?.speakers?.length ? existing.speakers : [createSpeaker()],
         };
@@ -1810,10 +1810,10 @@ export default defineComponent({
         // Speakers are nested inside each date
         DateTime: eventForm.value.schedules.map((schedule) => ({
           schedule_date: schedule.rawDate,
-          morning_in: formatTimeDisplay(schedule.morning_in),
-          morning_out: formatTimeDisplay(schedule.morning_out),
-          afternoon_in: formatTimeDisplay(schedule.afternoon_in),
-          afternoon_out: formatTimeDisplay(schedule.afternoon_out),
+          time_in_from: formatTimeDisplay(schedule.time_in_from),
+          time_in_to: formatTimeDisplay(schedule.time_in_to),
+          time_out_from: formatTimeDisplay(schedule.time_out_from),
+          time_out_to: formatTimeDisplay(schedule.time_out_to),
           speakers: (schedule.speakers || [])
             .filter((sp) => sp.name.trim())
             .map((sp) => ({
