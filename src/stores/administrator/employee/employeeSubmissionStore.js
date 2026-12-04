@@ -9,6 +9,7 @@ import {
   assessment_submit,
   assessment_result,
   assessment_get_employee,
+  employee_view_non_attendance,
 } from "src/service/administrator/event/employeeService";
 
 const FORM_SLUG = {
@@ -291,5 +292,20 @@ export const useEmployeeSubmissionStore = defineStore("employeeSubmission", {
         this.loading = false;
       }
     },
+
+    
+    async previewImageNonAttendance(employeeNonAttendanceId) {
+
+
+      this.error = null;
+      try {
+        const { data } = await employee_view_non_attendance(employeeNonAttendanceId);
+        return data;
+      } catch (e) {
+        this.error = "Failed to load Image";
+        return null;
+      }
+    },
+
   },
 });

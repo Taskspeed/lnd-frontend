@@ -233,6 +233,23 @@
                     <span v-else class="qs-time-none">—</span>
                   </q-td>
                 </template>
+
+                  <template #body-cell-action="props">
+          <q-td :props="props">
+            <q-btn
+              v-if="props.row.non_attendance_submission?.has_image"
+              flat dense round icon="image" color="blue"
+              :loading="nonAttendanceBusyId === props.row.non_attendance_submission.employeeNonAttendanceId"
+              :disable="!!nonAttendanceBusyId"
+              @click="openNonAttendance(props.row)"
+            >
+              <q-tooltip>View Non Attendance</q-tooltip>
+            </q-btn>
+
+            <span v-else-if="props.row.status === 'absent'" class="qs-time-none">No submission</span>
+            <span v-else>—</span>
+          </q-td>
+        </template>
                 <!-- 
                 <template #body-cell-action="props">
                   <q-td :props="props">
@@ -511,8 +528,9 @@ const attendanceColumns = [
   { name: 'schedule_date', label: 'Date', field: 'schedule_date', align: 'left' },
   { name: 'time_in', label: 'Time In', field: 'time_in', align: 'left' },
   { name: 'time_out', label: 'Time Out', field: 'time_out', align: 'left' },
-  { name: 'late', label: 'Status', field: 'late', align: 'center' },
+  { name: 'status', label: 'Status', field: 'status', align: 'center' },
   { name: 'earn_hours', label: 'Hours', field: 'earn_hours', align: 'left' },
+   { name: 'action', label: 'Action', field: 'action', align: 'left' },
 ]
 
 async function loadSubmissions() {
@@ -960,7 +978,41 @@ async function openFormImage(row) {
 
   previewUrl.value = URL.createObjectURL(blob)
 }
+// --- Non Attendance (image) ---
+const nonAttendanceBusyId = ref(null)
 
+async function openNonAttendance(row) {
+  const submission = row.non_attendance_submission
+  if (!submission?.has_image || nonAttendanceBusyId.value) return
+
+  nonAttendanceBusyId.value = submission.id
+
+  clearPreview()
+  previewDoc.value = { title: `Non Attendance (${row.schedule_date})`, file_type: 'img' }
+  showDocPreview.value = true
+  previewLoading.value = true
+
+  const blob = await employeeSubmissionStore.previewImageNonAttendance(submission.employeeNonAttendanceId)
+
+  previewLoading.value = false
+  nonAttendanceBusyId.value = null
+
+  // isinara ng user habang naglo-load
+  if (!showDocPreview.value) return
+
+  if (!blob) {
+    showDocPreview.value = false
+    Swal.fire({
+      title: 'Failed',
+      text: employeeSubmissionStore.error || 'Failed to load image.',
+      icon: 'error',
+      scrollbarPadding: false,
+    })
+    return
+  }
+
+  previewUrl.value = URL.createObjectURL(blob)
+}
 async function downloadDocument(doc) {
   docBusyId.value = doc.id
   const blob = await employeeSubmissionStore.fetchFileBlob(doc.id)

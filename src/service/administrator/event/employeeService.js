@@ -37,6 +37,11 @@ export const employee_attendance = (nominatedEmployeeId) => {
   return api.get(`event/employee/attendance/data/${nominatedEmployeeId}`);
 };
 
+export const employee_view_non_attendance = (employeeNonAttendanceId) => {
+  return api.get(`erms/incomplete-attendance/view/justification/${employeeNonAttendanceId}`, {
+    responseType: "blob",
+  });
+};
 
 export const employee_form_submission = (scheduleId, params = {}) => {
   return api.get(`event/employee/submission/list/schedule/${scheduleId}`, {

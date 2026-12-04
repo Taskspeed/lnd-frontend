@@ -1007,8 +1007,8 @@ const assessmentItems = computed(() => schedule.value.assessments || []);
 }
 
 .pill-status {
-  color: #2b6cb0;
-  background: #e7f0fb;
+color: #b8860b;
+  background: #fbf3df;
 }
 
 .pill-status.status-ongoing {
@@ -1017,7 +1017,7 @@ const assessmentItems = computed(() => schedule.value.assessments || []);
 }
 
 .pill-status.status-completed {
-  color: #5c6b73;
+  color: #2b6cb0;
   background: #eef1f2;
 }
 
