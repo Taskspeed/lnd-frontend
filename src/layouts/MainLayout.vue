@@ -117,21 +117,44 @@
                 <q-item-section>Dashboard</q-item-section>
               </q-item>
 
-
               <div class="nav-section">LEARNING</div>
-              <q-item clickable v-ripple :to="{ name: 'office-events' }" class="nav-item"
-                active-class="nav-item-active">
-                <q-item-section avatar><q-icon name="event" /></q-item-section>
-                <q-item-section>Events</q-item-section>
-              </q-item>
-              <!-- <div class="nav-section">VITALS SIGNS</div>
+
+              <q-expansion-item v-model="officeEventsExpanded" dense-toggle class="nav-expansion"
+                header-class="nav-item nav-expansion-header">
+                <template #header>
+                  <q-item-section avatar>
+                    <q-icon name="event" />
+                  </q-item-section>
+                  <q-item-section> Events </q-item-section>
+
+                </template>
+                <div class="nav-tree">
+                  <div class="nav-tree-item">
+                    <q-item clickable v-ripple :to="{ name: 'office-events' }" class="nav-item nav-subitem"
+                      active-class="nav-item-active">
+                      <q-item-section avatar><q-icon name="list" /></q-item-section>
+                      <q-item-section> List </q-item-section>
+                    </q-item>
+                  </div>
+
+                  <div class="nav-tree-item">
+                    <q-item clickable v-ripple :to="{ name: 'office-event-requests' }" class="nav-item nav-subitem"
+                      active-class="nav-item-active">
+                      <q-item-section avatar><q-icon name="post_add" /></q-item-section>
+                      <q-item-section> Request </q-item-section>
+                    </q-item>
+                  </div>
+                </div>
+
+              </q-expansion-item>
+              <div class="nav-section">VITALS SIGNS</div>
               <q-item clickable v-ripple :to="{ name: 'bpm' }" class="nav-item" active-class="nav-item-active">
                 <q-item-section avatar>
                   <q-icon name="account_tree" />
                 </q-item-section>
 
                 <q-item-section> BPM </q-item-section>
-              </q-item> -->
+              </q-item>
 
               <!-- <q-item clickable v-ripple :to="{ name: 'office-events2' }" class="nav-item"
                 active-class="nav-item-active">
@@ -157,13 +180,33 @@
               <!-- Learning -->
               <div class="nav-section">LEARNING</div>
 
-              <q-item clickable v-ripple :to="{ name: eventsRoute }" class="nav-item" active-class="nav-item-active">
-                <q-item-section avatar>
-                  <q-icon name="event" />
-                </q-item-section>
+              <q-expansion-item v-model="hrEventsExpanded" dense-toggle class="nav-expansion"
+                header-class="nav-item nav-expansion-header">
+                <template #header>
+                  <q-item-section avatar>
+                    <q-icon name="event" />
+                  </q-item-section>
+                  <q-item-section> Events </q-item-section>
+                </template>
 
-                <q-item-section> Events </q-item-section>
-              </q-item>
+                <div class="nav-tree">
+                  <div class="nav-tree-item">
+                    <q-item clickable v-ripple :to="{ name: 'events' }" class="nav-item nav-subitem"
+                      active-class="nav-item-active">
+                      <q-item-section avatar><q-icon name="list" /></q-item-section>
+                      <q-item-section> List </q-item-section>
+                    </q-item>
+                  </div>
+
+                  <div class="nav-tree-item">
+                    <q-item clickable v-ripple :to="{ name: 'event-requests' }" class="nav-item nav-subitem"
+                      active-class="nav-item-active">
+                      <q-item-section avatar><q-icon name="post_add" /></q-item-section>
+                      <q-item-section> Request </q-item-section>
+                    </q-item>
+                  </div>
+                </div>
+              </q-expansion-item>
 
               <!-- <q-item clickable v-ripple :to="{ name: 'bpm' }" class="nav-item" active-class="nav-item-active">
                 <q-item-section avatar>
@@ -217,74 +260,19 @@
                   <q-item-section avatar>
                     <q-icon name="library_books" />
                   </q-item-section>
-
                   <q-item-section> Library </q-item-section>
                 </template>
 
-                <q-item clickable v-ripple :to="{ name: 'title' }" class="nav-item nav-subitem"
-                  active-class="nav-item-active">
-                  <q-item-section avatar>
-                    <q-icon name="title" />
-                  </q-item-section>
-
-                  <q-item-section> Title </q-item-section>
-                </q-item>
-
-                <q-item clickable v-ripple :to="{ name: 'mode' }" class="nav-item nav-subitem"
-                  active-class="nav-item-active">
-                  <q-item-section avatar>
-                    <q-icon name="tune" />
-                  </q-item-section>
-
-                  <q-item-section> Mode </q-item-section>
-                </q-item>
-
-                <q-item clickable v-ripple :to="{ name: 'venue' }" class="nav-item nav-subitem"
-                  active-class="nav-item-active">
-                  <q-item-section avatar>
-                    <q-icon name="place" />
-                  </q-item-section>
-
-                  <q-item-section> Venue </q-item-section>
-                </q-item>
-
-                <q-item clickable v-ripple :to="{ name: 'category' }" class="nav-item nav-subitem"
-                  active-class="nav-item-active">
-                  <q-item-section avatar>
-                    <q-icon name="category" />
-                  </q-item-section>
-
-                  <q-item-section> Competency </q-item-section>
-                </q-item>
-
-                <q-item clickable v-ripple :to="{ name: 'type' }" class="nav-item nav-subitem"
-                  active-class="nav-item-active">
-                  <q-item-section avatar>
-                    <q-icon name="event_note" />
-                  </q-item-section>
-
-                  <q-item-section> Activity </q-item-section>
-                </q-item>
-
-
-
-                <q-item clickable v-ripple :to="{ name: 'speaker' }" class="nav-item nav-subitem"
-                  active-class="nav-item-active">
-                  <q-item-section avatar>
-                    <q-icon name="person" />
-                  </q-item-section>
-                  <q-item-section> Speaker </q-item-section>
-                </q-item>
-
-                <q-item clickable v-ripple :to="{ name: 'certificate' }" class="nav-item nav-subitem"
-                  active-class="nav-item-active">
-                  <q-item-section avatar>
-                    <q-icon name="description" />
-                  </q-item-section>
-                  <q-item-section> Certification </q-item-section>
-                </q-item>
+                <div class="nav-tree">
+                  <div v-for="item in libraryItems" :key="item.name" class="nav-tree-item">
+                    <q-item clickable v-ripple :to="{ name: item.name }" class="nav-item nav-subitem"
+                      active-class="nav-item-active">
+                      <q-item-section avatar><q-icon :name="item.icon" /></q-item-section>
+                      <q-item-section> {{ item.label }} </q-item-section>
+                    </q-item>
+                  </div>
+                </div>
               </q-expansion-item>
-
 
 
               <q-item clickable v-ripple :to="{ name: 'reports' }" class="nav-item" active-class="nav-item-active">
@@ -351,8 +339,7 @@
 
 <script>
 import { defineComponent, ref, computed, onMounted, onUnmounted } from "vue";
-
-import { useRouter } from "vue-router";
+import { useRouter, useRoute } from "vue-router";
 import { useAuthStore } from "stores/authStore";
 import { useNotificationStore } from "src/stores/notificationStore";
 import {
@@ -465,6 +452,23 @@ export default defineComponent({
       notificationStore.fetchNotifications();
       notificationStore.fetchUnreadCount();
     }
+    const route = useRoute();
+    const officeEventsExpanded = ref(
+      String(route.name || "").startsWith("office-event") // bukas agad kung nasa events page
+    );
+    const hrEventsExpanded = ref(
+      ["events", "create events", "view events", "event-nominated-employee", "event-requests"]
+        .includes(route.name)
+    );
+    const libraryItems = [
+      { name: "title", label: "Title", icon: "title" },
+      { name: "mode", label: "Mode", icon: "tune" },
+      { name: "venue", label: "Venue", icon: "place" },
+      { name: "category", label: "Competency", icon: "category" },
+      { name: "type", label: "Activity", icon: "event_note" },
+      { name: "speaker", label: "Speaker", icon: "person" },
+      { name: "certificate", label: "Certification", icon: "description" },
+    ];
     return {
       leftDrawerOpen,
 
@@ -492,6 +496,9 @@ export default defineComponent({
       hasMore,
       loadingMore,
       loadMore,
+      officeEventsExpanded,
+      hrEventsExpanded,
+      libraryItems,
     };
   },
 });
@@ -927,5 +934,46 @@ export default defineComponent({
 
 .notification-unread {
   background: #f0f8f2;
+}
+
+/* TREE LINES */
+.nav-tree {
+  margin-left: 21px;
+  /* tapat ng gitna ng Events icon */
+}
+
+.nav-tree-item {
+  position: relative;
+  padding: 2px 0 2px 14px;
+}
+
+/* patayong linya */
+.nav-tree-item::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-left: 2px solid #cfe3d5;
+}
+
+/* pahigang linya papunta sa item */
+.nav-tree-item::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 12px;
+  border-top: 2px solid #cfe3d5;
+}
+
+/* sa huling item, hanggang gitna lang ang patayo */
+.nav-tree-item:last-child::before {
+  bottom: auto;
+  height: calc(50% + 1px);
+}
+
+.nav-tree .nav-subitem {
+  padding-left: 10px;
 }
 </style>

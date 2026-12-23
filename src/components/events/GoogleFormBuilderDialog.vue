@@ -515,7 +515,7 @@ export default defineComponent({
 }
 
 .gf-question-card--active {
-  border-left-color: #4285f4;
+  border-left-color:#18bd4f;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
 }
 
@@ -544,7 +544,7 @@ export default defineComponent({
 }
 
 .gf-chosen .gf-question-card {
-  border-left-color: #4285f4;
+  border-left-color:#18bd4f;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
 }
 

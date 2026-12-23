@@ -26,6 +26,18 @@ const routes = [
         meta: { requiresAuth: true, roles: ["hr_admin"] },
       },
       {
+      path: "events/requests",
+      name: "event-requests",
+      component: () => import("pages/administrator/event/EventListRequestPage.vue"),
+      meta: { requiresAuth: true, roles: ["hr_admin"] },
+    },
+          {
+      path: "events/requests/details",
+      name: "event-requests/details",
+      component: () => import("pages/administrator/event/EventRequestDetialsPage.vue"),
+      meta: { requiresAuth: true, roles: ["hr_admin"] },
+    },
+      {
         path: "events",
         name: "events",
         component: () => import("pages/administrator/event/EventListPage.vue"),
@@ -187,6 +199,28 @@ const routes = [
         component: () => import("pages/office/event/EventListPage.vue"),
         props: { officeView: true },
         meta: { requiresAuth: true, roles: ["office_admin"] },
+      },
+            {
+        path: "office/events/requests",
+        name: "office-event-requests",
+              props: { officeView: true },
+        meta: { requiresAuth: true, roles: ["office_admin"] },
+        component: () => import("pages/office/event/EventRequestPage.vue"),
+      },
+               {
+        path: "office/events/requests/create",
+        name: "office-event-requests/create",
+              props: { officeView: true },
+        meta: { requiresAuth: true, roles: ["office_admin"] },
+        component: () => import("pages/office/event/EventCreateRequestPage.vue"),
+      },
+
+                {
+        path: "office/events/requests/details",
+        name: "office-event-requests-details",
+              props: { officeView: true },
+        meta: { requiresAuth: true, roles: ["office_admin"] },
+        component: () => import("pages/office/event/EventRequestDetailsPage.vue"),
       },
       //   {
       //   path: "office/events2",

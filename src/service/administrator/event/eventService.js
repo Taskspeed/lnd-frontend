@@ -35,3 +35,34 @@ export const event_details = (eventId, scheduleId,) => {
   
   });
 };
+
+// event list request
+export const event_request_list = () => {
+  return api.get(`event/request/list`, {
+  
+  });
+};
+
+// event list request
+export const event_request_view = (eventRequestedId) => {
+  return api.get(`event/request/show/${eventRequestedId}`, {
+  
+  });
+};
+
+// view event request document
+export const event_request_view_document = (eventRequestedId, documentType) => {
+  return api.get(`event/request/${eventRequestedId}/document/${documentType}`, {
+    responseType: "blob",
+  });
+};
+
+// confirm / approve event request
+export const event_request_confirmation = (eventRequestedId, payload) => {
+  return api.post(`event/request/approve/${eventRequestedId}`, payload);
+};
+
+// disapprove event request
+export const event_request_disapprove = (eventRequestedId, payload) => {
+  return api.post(`event/request/disapprove/${eventRequestedId}`, payload);
+};

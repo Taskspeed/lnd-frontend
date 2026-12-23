@@ -1,374 +1,734 @@
 <template>
   <q-page class="event-page">
-    <!-- =====================================================
-         PAGE HEADER
-    ====================================================== -->
-    <section class="page-header">
-      <div class="page-heading">
-        <div class="page-heading-copy">
-          <div class="page-eyebrow">
-            <q-icon name="event_note" />
-            Training schedule
-          </div>
-          <h5>{{ eventInfo.title_name || "Event Schedule Details" }}</h5>
-          <p>Review event information, suggested employees, and nominations for this schedule.</p>
-        </div>
-
-        <div class="heading-actions">
-          <span v-if="!loading && schedule.computedStatus" class="pill pill-status"
-            :class="'status-' + String(schedule.computedStatus).toLowerCase()">
-            {{ schedule.computedStatus }}
-          </span>
-          <q-btn flat dense no-caps icon="arrow_back" label="Back to Events" class="back-btn" @click="$router.back()" />
-        </div>
-      </div>
-    </section>
-
-    <!-- =====================================================
-         LOADING / ERROR
-    ====================================================== -->
-    <LoadingState v-if="loading" message="Loading schedule details..." full-page />
-    <div v-else-if="errorMessage" class="error-state">{{ errorMessage }}</div>
-
-    <div v-else class="details-col">
+    <div class="page-shell">
       <!-- =====================================================
-           1. SCHEDULE DETAILS (STEPPER)
+           MASTHEAD
       ====================================================== -->
-      <q-card flat bordered class="detail-card">
-        <q-expansion-item v-model="detailsOpen" class="details-expansion" header-class="details-header"
-          expand-icon-class="details-expand-icon">
-          <template #header>
-            <q-item-section avatar class="details-avatar">
-              <q-icon name="event" class="section-icon" />
-            </q-item-section>
-            <q-item-section>
-              <div class="section-title">Schedule Details</div>
-              <div class="section-sub">Event information and sessions</div>
-            </q-item-section>
-            <q-item-section side class="details-hint">
-              {{ detailsOpen ? "Hide details" : "Show details" }}
-            </q-item-section>
-          </template>
+      <header class="masthead">
+        <div class="masthead-body">
+          <div class="masthead-top">
+            <button type="button" class="back-link" @click="$router.back()">
+              <q-icon name="arrow_back" size="16px" />
+              <span>Back to events</span>
+            </button>
 
-          <q-stepper v-model="tab" flat animated header-nav color="green" class="schedule-stepper">
-            <!-- OVERVIEW -->
-            <q-step name="overview" title="Overview" caption="Event information" icon="event">
-              <div class="field-label">Event</div>
-              <h6 class="event-title-lg">{{ eventInfo.title_name }}</h6>
+            <div class="masthead-badges">
+              <span v-if="!loading && schedule.mode_name" class="source-badge source-neutral">
+                <q-icon name="devices" size="14px" />
+                <span>{{ schedule.mode_name }}</span>
+              </span>
 
-              <div class="detail-grid">
-                <div class="detail-item">
-                  <span class="detail-label">Venue</span>
-                  <span class="detail-value">{{ show(schedule.venue_name) }}</span>
-                </div>
-                <div class="detail-item">
-                  <span class="detail-label">Hours</span>
-                  <span class="detail-value">{{ show(schedule.hours) }}</span>
-                </div>
-                <div class="detail-item">
-                  <span class="detail-label">Mode</span>
-                  <span class="detail-value">{{ show(schedule.mode_name) }}</span>
-                </div>
-                <div class="detail-item">
-                  <span class="detail-label">Fee</span>
-                  <span class="detail-value">{{ show(schedule.fee) }}</span>
-                </div>
-                <div class="detail-item">
-                  <span class="detail-label">Type</span>
-                  <span class="detail-value">{{ show(schedule.type_name) }}</span>
-                </div>
-                <div class="detail-item">
-                  <span class="detail-label">Category</span>
-                  <span class="detail-value">{{ show(schedule.category_name) }}</span>
-                </div>
-                <div class="detail-item">
-                  <span class="detail-label">Source</span>
-                  <span class="detail-value">{{ show(schedule.source_name) }}</span>
-                </div>
-                <div class="detail-item">
-                  <span class="detail-label">Conducted by</span>
-                  <span class="detail-value">{{ show(schedule.conducted_by) }}</span>
-                </div>
-                <div class="detail-item detail-item-wide">
-                  <span class="detail-label">Qualifications</span>
-                  <span class="detail-value">{{ show(schedule.qualifications) }}</span>
-                </div>
+              <span
+                v-if="!loading && schedule.computedStatus"
+                class="pill pill-status"
+                :class="'status-' + String(schedule.computedStatus).toLowerCase()"
+              >
+                {{ schedule.computedStatus }}
+              </span>
+            </div>
+          </div>
+
+          <div class="masthead-main">
+            <div>
+              <h1 class="page-title">{{ eventInfo.title_name || "Event Schedule Details" }}</h1>
+              <p class="page-subtitle">
+                Review event details, schedule dates, HRM-suggested employees, and manage your office nominations.
+              </p>
+            </div>
+
+            <div
+              v-if="!loading && attendeeLimit !== null"
+              class="readiness-pill"
+              :class="{
+                'is-complete': slotsState === 'ok',
+                'is-low': slotsState === 'low',
+                'is-full': slotsState === 'full',
+              }"
+            >
+              <q-icon
+                :name="slotsFull ? 'block' : slotsState === 'low' ? 'warning' : 'check_circle'"
+                size="16px"
+              />
+              <span>{{ activeNominationCount }} / {{ attendeeLimit }} slots · {{ remainingSlots }} left</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- =====================================================
+           LOADING / ERROR
+      ====================================================== -->
+      <LoadingState v-if="loading" message="Loading schedule details..." full-page />
+      <q-banner v-else-if="errorMessage" dense rounded class="bg-red-1 text-red-9">
+        <template #avatar>
+          <q-icon name="error_outline" color="red-8" />
+        </template>
+        {{ errorMessage }}
+      </q-banner>
+
+      <div v-else class="details-col">
+        <!-- =====================================================
+             1. SLOT SUMMARY STRIP
+        ====================================================== -->
+        <section class="stat-grid">
+          <div class="stat-card">
+            <div class="stat-icon tone-blue">
+              <q-icon name="event_seat" size="20px" />
+            </div>
+            <div>
+              <div class="stat-value">{{ attendeeLimit === null ? "∞" : attendeeLimit }}</div>
+              <div class="stat-label">{{ attendeeLimit === null ? "No slot limit" : "Slot limit" }}</div>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-icon tone-green">
+              <q-icon name="how_to_reg" size="20px" />
+            </div>
+            <div>
+              <div class="stat-value">{{ activeNominationCount }}</div>
+              <div class="stat-label">Nominated (Pending + Approved)</div>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-icon" :class="slotsTone">
+              <q-icon :name="slotsFull ? 'block' : slotsState === 'low' ? 'warning' : 'check_circle'" size="20px" />
+            </div>
+            <div>
+              <div class="stat-value">{{ attendeeLimit === null ? "∞" : remainingSlots }}</div>
+              <div class="stat-label">{{ slotsFull ? "No slots left" : "Slots available" }}</div>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-icon tone-amber">
+              <q-icon name="groups" size="20px" />
+            </div>
+            <div>
+              <div class="stat-value">{{ employeeTags.length }}</div>
+              <div class="stat-label">Suggested by HRM</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =====================================================
+             2. TWO-COLUMN WORKSPACE: MAIN SURFACE + NOMINATION FORM RAIL
+        ====================================================== -->
+        <div class="workspace-grid">
+          <div class="surface-card">
+          <!-- ACTIVITY DETAILS -->
+          <section class="form-block">
+            <div class="block-head block-head--row">
+              <div>
+                <h2 class="block-title">Activity Details</h2>
+                <p class="block-sub">Information about this training or learning event.</p>
+              </div>
+              <span
+                v-if="schedule.computedStatus"
+                class="pill pill-status"
+                :class="'status-' + String(schedule.computedStatus).toLowerCase()"
+              >
+                {{ schedule.computedStatus }}
+              </span>
+            </div>
+
+            <div class="row q-col-gutter-md">
+              <div class="col-12 col-md-7">
+                <label class="field-label">Activity / Training Title</label>
+                <q-input
+                  :model-value="show(eventInfo.title_name)"
+                  outlined
+                  dense
+                  readonly
+                  type="textarea"
+                  autogrow
+                  class="clean-input readonly-input readonly-multiline"
+                  hide-bottom-space
+                />
               </div>
 
-              <template v-if="competencyGroups.length">
-                <div class="field-label field-label-spaced">Competencies</div>
+              <div class="col-12 col-md-5">
+                <label class="field-label">Venue</label>
+                <q-input
+                  :model-value="show(schedule.venue_name)"
+                  outlined
+                  dense
+                  readonly
+                  type="textarea"
+                  autogrow
+                  class="clean-input readonly-input readonly-multiline"
+                  hide-bottom-space
+                >
+                  <template #prepend>
+                    <q-icon name="place" size="17px" />
+                  </template>
+                </q-input>
+              </div>
+
+              <div class="col-12 col-sm-3">
+                <label class="field-label">Type</label>
+                <q-input
+                  :model-value="show(schedule.type_name)"
+                  outlined
+                  dense
+                  readonly
+                  class="clean-input readonly-input"
+                  hide-bottom-space
+                >
+                  <template #prepend>
+                    <q-icon name="category" size="17px" />
+                  </template>
+                </q-input>
+              </div>
+
+              <div class="col-12 col-sm-3">
+                <label class="field-label">Category</label>
+                <q-input
+                  :model-value="show(schedule.category_name)"
+                  outlined
+                  dense
+                  readonly
+                  class="clean-input readonly-input"
+                  hide-bottom-space
+                >
+                  <template #prepend>
+                    <q-icon name="label" size="17px" />
+                  </template>
+                </q-input>
+              </div>
+
+              <div class="col-12 col-sm-3">
+                <label class="field-label">Mode</label>
+                <q-input
+                  :model-value="show(schedule.mode_name)"
+                  outlined
+                  dense
+                  readonly
+                  class="clean-input readonly-input"
+                  hide-bottom-space
+                >
+                  <template #prepend>
+                    <q-icon name="devices" size="17px" />
+                  </template>
+                </q-input>
+              </div>
+
+              <div class="col-12 col-sm-3">
+                <label class="field-label">Hours</label>
+                <q-input
+                  :model-value="show(schedule.hours)"
+                  outlined
+                  dense
+                  readonly
+                  class="clean-input readonly-input"
+                  hide-bottom-space
+                >
+                  <template #prepend>
+                    <q-icon name="schedule" size="17px" />
+                  </template>
+                </q-input>
+              </div>
+
+              <div class="col-12 col-sm-4">
+                <label class="field-label">Fee</label>
+                <q-input
+                  :model-value="show(schedule.fee)"
+                  outlined
+                  dense
+                  readonly
+                  class="clean-input readonly-input"
+                  hide-bottom-space
+                >
+                  <template #prepend>
+                    <q-icon name="payments" size="17px" />
+                  </template>
+                </q-input>
+              </div>
+
+              <div class="col-12 col-sm-4">
+                <label class="field-label">Conducted By</label>
+                <q-input
+                  :model-value="show(schedule.conducted_by)"
+                  outlined
+                  dense
+                  readonly
+                  type="textarea"
+                  autogrow
+                  class="clean-input readonly-input readonly-multiline"
+                  hide-bottom-space
+                >
+                  <template #prepend>
+                    <q-icon name="person" size="17px" />
+                  </template>
+                </q-input>
+              </div>
+
+              <div class="col-12 col-sm-4">
+                <label class="field-label">Source</label>
+                <q-input
+                  :model-value="show(schedule.source_name)"
+                  outlined
+                  dense
+                  readonly
+                  type="textarea"
+                  autogrow
+                  class="clean-input readonly-input readonly-multiline"
+                  hide-bottom-space
+                >
+                  <template #prepend>
+                    <q-icon name="public" size="17px" />
+                  </template>
+                </q-input>
+              </div>
+
+              <div class="col-12">
+                <label class="field-label">Qualifications</label>
+                <q-input
+                  :model-value="show(schedule.qualifications)"
+                  outlined
+                  dense
+                  readonly
+                  type="textarea"
+                  autogrow
+                  class="clean-input readonly-input readonly-multiline"
+                  hide-bottom-space
+                >
+                  <template #prepend>
+                    <q-icon name="verified_user" size="17px" />
+                  </template>
+                </q-input>
+              </div>
+            </div>
+
+            <template v-if="competencyGroups.length">
+              <div class="competency-section">
+                <label class="field-label">Competencies</label>
                 <div class="competency-groups">
-                  <div v-for="group in competencyGroups" :key="group.key" class="competency-group-block"
-                    :class="'competency-' + group.color">
+                  <div
+                    v-for="group in competencyGroups"
+                    :key="group.key"
+                    class="competency-group-block"
+                    :class="'competency-' + group.color"
+                  >
                     <div class="competency-group-title">{{ group.label }}</div>
                     <div class="tag-row">
                       <span v-for="(item, i) in group.items" :key="i" class="tag">{{ item }}</span>
                     </div>
                   </div>
                 </div>
-              </template>
-            </q-step>
+              </div>
+            </template>
+          </section>
 
-            <!-- DATES & SPEAKERS -->
-            <q-step name="dates" title="Sessions" caption="Dates and speakers" icon="calendar_month">
-              <div class="date-list">
-                <div v-for="d in scheduleDates" :key="d.schedule_date_time_id" class="date-card">
-                  <div class="date-card-head">
-                    <div class="date-main">
-                      <q-icon name="event" class="date-icon" />
-                      <strong>{{ d.schedule_date }}</strong>
+          <!-- SCHEDULE DATES & TIME -->
+          <section class="form-block">
+            <div class="block-head">
+              <div>
+                <h2 class="block-title">Schedule Dates &amp; Time</h2>
+                <p class="block-sub">Training dates with Time In, Time Out, and assigned speakers.</p>
+              </div>
+            </div>
+
+            <div v-if="scheduleDates.length" class="schedule-list">
+              <div
+                v-for="(d, idx) in scheduleDates"
+                :key="d.schedule_date_time_id"
+                class="schedule-block-item"
+              >
+                <div class="schedule-row">
+                  <div class="schedule-day">Day {{ idx + 1 }}</div>
+
+                  <div class="schedule-fields">
+                    <div class="schedule-field">
+                      <label class="field-label">Date</label>
+                      <q-input
+                        :model-value="d.schedule_date || '—'"
+                        outlined
+                        dense
+                        readonly
+                        class="clean-input readonly-input"
+                        hide-bottom-space
+                      >
+                        <template #prepend>
+                          <q-icon name="event" size="17px" />
+                        </template>
+                      </q-input>
                     </div>
-                  </div>
 
-                  <div class="time-row">
-                    <span v-if="d.time_in_from || d.time_in_to" class="time-chip">
-                      <q-icon name="wb_sunny" size="14px" />
-                    Time In: {{ d.time_in_from || "—" }} – {{ d.time_in_to || "—" }}
-                    </span>
-                    --
-                    <span v-if="d.time_out_from || d.time_out_to" class="time-chip">
-                      <q-icon name="wb_twilight" size="14px" />
-                    Time Out: {{ d.time_out_from || "—" }} – {{ d.time_out_to || "—" }}
-                    </span>
-                    <span v-if="!(d.time_in_from || d.time_in_to || d.time_out_from || d.time_out_to)"
-                      class="muted-text">No
-                      time
-                      set</span>
-                  </div>
-
-                  <div class="speaker-block">
-                    <span class="detail-label">Speakers</span>
-                    <div v-if="d.speakers?.length" class="speaker-list">
-                      <div v-for="sp in d.speakers" :key="`${d.schedule_date_time_id}-${sp.speaker_id}`"
-                        class="speaker-item">
-                        <div class="speaker-info">
-                          <strong>{{ sp.speaker_name }}</strong>
-                          <span class="speaker-meta">
-                            {{ [sp.position, sp.agency].filter(Boolean).join(", ") || "—" }}
-                          </span>
-                        </div>
-                      </div>
+                    <div class="schedule-field">
+                      <label class="field-label">Time In</label>
+                      <q-input
+                        :model-value="
+                          d.time_in_from || d.time_in_to
+                            ? `${d.time_in_from || '—'} – ${d.time_in_to || '—'}`
+                            : '—'
+                        "
+                        outlined
+                        dense
+                        readonly
+                        class="clean-input readonly-input"
+                        hide-bottom-space
+                      >
+                        <template #prepend>
+                          <q-icon name="schedule" size="17px" />
+                        </template>
+                      </q-input>
                     </div>
-                    <span v-else class="muted-text">No speaker assigned</span>
+
+                    <div class="schedule-field">
+                      <label class="field-label">Time Out</label>
+                      <q-input
+                        :model-value="
+                          d.time_out_from || d.time_out_to
+                            ? `${d.time_out_from || '—'} – ${d.time_out_to || '—'}`
+                            : '—'
+                        "
+                        outlined
+                        dense
+                        readonly
+                        class="clean-input readonly-input"
+                        hide-bottom-space
+                      >
+                        <template #prepend>
+                          <q-icon name="schedule" size="17px" />
+                        </template>
+                      </q-input>
+                    </div>
                   </div>
                 </div>
 
-                <div v-if="!scheduleDates.length" class="empty-box">No schedule dates.</div>
+                <div class="schedule-speakers-row">
+                  <span class="speakers-label">Speakers:</span>
+                  <div v-if="d.speakers?.length" class="speakers-chip-row">
+                    <span
+                      v-for="sp in d.speakers"
+                      :key="`${d.schedule_date_time_id}-${sp.speaker_id}`"
+                      class="speaker-chip"
+                    >
+                      <q-icon name="record_voice_over" size="14px" />
+                      <strong>{{ sp.speaker_name }}</strong>
+                      <span v-if="sp.position || sp.agency" class="speaker-chip-meta">
+                        ({{ [sp.position, sp.agency].filter(Boolean).join(", ") }})
+                      </span>
+                    </span>
+                  </div>
+                  <span v-else class="muted-text">No speaker assigned</span>
+                </div>
               </div>
-            </q-step>
-          </q-stepper>
-        </q-expansion-item>
-      </q-card>
-
-      <!-- =====================================================
-           2. SLOT STATS
-      ====================================================== -->
-      <section class="stat-grid">
-        <div class="stat-card">
-          <div class="stat-icon tone-blue">
-            <q-icon name="event_seat" size="22px" />
-          </div>
-          <div>
-            <div class="stat-value">{{ attendeeLimit === null ? "∞" : attendeeLimit }}</div>
-            <div class="stat-label">{{ attendeeLimit === null ? "No slot limit" : "Slot limit" }}</div>
-          </div>
-        </div>
-
-        <div class="stat-card">
-          <div class="stat-icon tone-green">
-            <q-icon name="how_to_reg" size="22px" />
-          </div>
-          <div>
-            <div class="stat-value">{{ activeNominationCount }}</div>
-            <div class="stat-label">Nominated (Pending + Approved)</div>
-          </div>
-        </div>
-
-        <div class="stat-card">
-          <div class="stat-icon" :class="slotsTone">
-            <q-icon :name="slotsFull ? 'block' : slotsState === 'low' ? 'warning' : 'check_circle'" size="22px" />
-          </div>
-          <div>
-            <div class="stat-value">{{ attendeeLimit === null ? "∞" : remainingSlots }}</div>
-            <div class="stat-label">{{ slotsFull ? "No slots left" : "Slots available" }}</div>
-          </div>
-        </div>
-
-        <div class="stat-card">
-          <div class="stat-icon tone-amber">
-            <q-icon name="groups" size="22px" />
-          </div>
-          <div>
-            <div class="stat-value">{{ employeeTags.length }}</div>
-            <div class="stat-label">Suggested by HRM</div>
-          </div>
-        </div>
-      </section>
-
-      <!-- =====================================================
-           3. SUGGESTED EMPLOYEES
-      ====================================================== -->
-      <q-card flat bordered class="detail-card">
-        <div class="section-head">
-          <q-icon name="groups" class="section-icon" />
-          <div class="section-head-text">
-            <div class="section-title">Suggested Employees</div>
-            <div class="section-sub">Employees recommended by HRM for this event.</div>
-          </div>
-        </div>
-
-        <q-table flat :rows="employeeTags" :columns="employeeTagColumns" row-key="id"
-          :rows-per-page-options="[20, 40, 60, 80, 100]" class="detail-table nominee-table">
-          <template #body-cell-action="props">
-            <q-td :props="props">
-              <div class="row-actions">
-                <q-spinner v-if="checkingControlNo === props.row.control_no" size="20px" color="green" />
-                <q-btn v-else flat dense round icon="person_add" color="green"
-                  :disable="isAlreadyNominated(props.row) || slotsFull || !!checkingControlNo"
-                  @click.stop="openSuggestedDialog(props.row)">
-                  <q-tooltip>
-                    {{ isAlreadyNominated(props.row) ? 'Already nominated' : slotsFull ? 'Slots are full' : 'Nominate'
-                    }}
-                  </q-tooltip>
-                </q-btn>
-              </div>
-            </q-td>
-          </template>
-          <template #no-data>
-            <div class="table-empty">No tagged employees.</div>
-          </template>
-        </q-table>
-      </q-card>
-
-      <!-- =====================================================
-           4. NOMINATIONS TABLE
-      ====================================================== -->
-      <q-card flat bordered class="detail-card">
-        <div class="section-head section-head-wrap">
-          <q-icon name="how_to_reg" class="section-icon" />
-          <div class="section-head-text">
-            <div class="section-title">Nominations</div>
-            <div class="section-sub">
-              Select employees to nominate for this schedule
-              <span v-if="attendeeLimit !== null" class="slots-pill" :class="'slots-' + slotsState">
-                <q-icon :name="slotsState === 'full' ? 'block' : slotsState === 'low' ? 'warning' : 'check_circle'"
-                  size="14px" />
-                {{ activeNominationCount }} / {{ attendeeLimit }} slots
-                <span class="slots-pill-sep">·</span>
-                <strong>{{ remainingSlots }} available</strong>
-              </span>
             </div>
-          </div>
+            <div v-else class="empty-box">No schedule dates available.</div>
+          </section>
 
-          <div class="head-actions">
-            <q-btn no-caps unelevated icon="print" label="Nomination Form"
-              class="nominate-form-btn nominate-form-btn--light" :loading="isNominationFormLoading(scheduleId)"
-              :disable="isAnyNominationFormLoading()" @click.stop="inHouseNominationPreview" />
-            <q-btn no-caps unelevated icon="add" label="Nominate Employees" class="nominate-btn" :disable="slotsFull"
-              @click="openNominationDialog">
-              <q-tooltip v-if="slotsFull">Slots are full</q-tooltip>
-            </q-btn>
-          </div>
-        </div>
+          <!-- SUGGESTED EMPLOYEES -->
+          <section class="form-block">
+            <div class="block-head block-head--row">
+              <div>
+                <h2 class="block-title">Suggested Employees</h2>
+                <p class="block-sub">Employees recommended by HRM for this event.</p>
+              </div>
+              <span class="count-pill">{{ employeeTags.length }} suggested</span>
+            </div>
 
-        <q-table flat :rows="nominatedEmployees" :columns="nominatedColumns" row-key="nominated_employee_id"
-          :rows-per-page-options="[20, 40, 60, 80, 100]" no-data-label="No nominations yet for this schedule."
-          :loading="tableLoading" class="detail-table">
-          <template #body="props">
-            <q-tr :props="props">
-              <q-td v-for="col in props.cols" :key="col.name" :props="props">
-                <template v-if="col.name === 'is_attended'">
-                  <q-badge :color="props.row.is_attended ? 'green' : 'grey-6'">
-                    {{ props.row.is_attended ? 'Yes' : 'No' }}
-                  </q-badge>
-                </template>
-                <template v-else-if="col.name === 'nominate_status'">
-                  <q-badge class="badge-status" :class="{
-                    'status-approved': props.row.nominate_status === 'Approved',
-                    'status-disapproved': props.row.nominate_status === 'Disapproved',
-                    'status-pending': props.row.nominate_status === 'Pending'
-                  }">
-                    {{ props.row.nominate_status }}
-                  </q-badge>
-                </template>
-                <template v-else-if="col.name === 'nominate_reason'">
-                  <span class="reason-cell">
-                    {{ truncateText(props.row.nominate_reason, 24) }}
-                    <q-tooltip max-width="300px" class="reason-tooltip">
-                      {{ props.row.nominate_reason }}
-                    </q-tooltip>
-                  </span>
-                </template>
-                <template v-else-if="col.name === 'action'">
+            <q-table
+              flat
+              bordered
+              :rows="employeeTags"
+              :columns="employeeTagColumns"
+              row-key="id"
+              :rows-per-page-options="[10, 20, 40, 60, 100]"
+              class="clean-table nominee-table"
+            >
+              <template #body-cell-action="props">
+                <q-td :props="props">
                   <div class="row-actions">
-                    <q-btn flat dense round icon="visibility" color="primary"
-                      @click.stop="viewNominationDetails(props.row)">
-                      <q-tooltip>View Details</q-tooltip>
-                    </q-btn>
-
-                    <q-btn flat dense round icon="edit" color="orange" @click.stop="openEditReasonDialog(props.row)">
-                      <q-tooltip>Edit Reason</q-tooltip>
-                    </q-btn>
-
-                    <q-btn flat dense round icon="delete" color="negative"
-                      @click.stop="deleteNominatedEmployee(props.row)">
-                      <q-tooltip>Remove Nomination</q-tooltip>
+                    <q-spinner v-if="checkingControlNo === props.row.control_no" size="20px" color="positive" />
+                    <q-btn
+                      v-else
+                      outline
+                      dense
+                      no-caps
+                      size="sm"
+                      icon="person_add"
+                      :label="isAlreadyNominated(props.row) ? 'Nominated' : 'Nominate'"
+                      class="btn-outline"
+                      :disable="isAlreadyNominated(props.row) || slotsFull || !!checkingControlNo"
+                      @click.stop="openSuggestedDialog(props.row)"
+                    >
+                      <q-tooltip>
+                        {{
+                          isAlreadyNominated(props.row)
+                            ? "Already nominated"
+                            : slotsFull
+                              ? "Slots are full"
+                              : "Nominate employee"
+                        }}
+                      </q-tooltip>
                     </q-btn>
                   </div>
-                </template>
-                <template v-else>
-                  {{ col.value }}
-                </template>
-              </q-td>
-            </q-tr>
-          </template>
-        </q-table>
-      </q-card>
+                </q-td>
+              </template>
+              <template #no-data>
+                <div class="table-empty">No tagged employees.</div>
+              </template>
+            </q-table>
+          </section>
 
-      <!-- SUGGESTED EMPLOYEE — NOMINATE DIALOG -->
-      <q-dialog v-model="showSuggestedDialog" persistent>
-        <q-card style="width: 520px; max-width: 90vw;">
-          <q-card-section class="dialog-header">
-            <div class="section-title">Nominate Employee</div>
-            <div class="section-sub">{{ eventInfo.title_name }}</div>
-          </q-card-section>
+          <!-- NOMINATED EMPLOYEES -->
+          <section class="form-block">
+            <div class="block-head block-head--row">
+              <div>
+                <h2 class="block-title">Nominated Employees</h2>
+                <p class="block-sub">
+                  Manage nominated employees for this schedule.
+                  <span v-if="attendeeLimit !== null" class="slots-pill" :class="'slots-' + slotsState">
+                    <q-icon
+                      :name="slotsState === 'full' ? 'block' : slotsState === 'low' ? 'warning' : 'check_circle'"
+                      size="13px"
+                    />
+                    {{ activeNominationCount }} / {{ attendeeLimit }} slots
+                    <span class="slots-pill-sep">·</span>
+                    <strong>{{ remainingSlots }} available</strong>
+                  </span>
+                </p>
+              </div>
 
-          <q-separator />
-
-          <q-card-section>
-            <div class="detail-grid detail-grid--2">
-              <div class="detail-item">
-                <span class="detail-label">Control No.</span>
-                <span class="detail-value">{{ suggestedEmployee?.control_no }}</span>
-              </div>
-              <div class="detail-item">
-                <span class="detail-label">Status</span>
-                <span class="detail-value">{{ suggestedEmployee?.status || "—" }}</span>
-              </div>
-              <div class="detail-item detail-item-wide">
-                <span class="detail-label">Name</span>
-                <span class="detail-value">{{ suggestedEmployee?.name }}</span>
-              </div>
-              <div class="detail-item detail-item-wide">
-                <span class="detail-label">Position</span>
-                <span class="detail-value">{{ suggestedEmployee?.position || "—" }}</span>
+              <div class="head-actions">
+                <q-btn
+                  outline
+                  no-caps
+                  icon="print"
+                  label="Nomination Form"
+                  class="btn-outline btn-action-height"
+                  :loading="isNominationFormLoading(scheduleId)"
+                  :disable="isAnyNominationFormLoading()"
+                  @click.stop="inHouseNominationPreview"
+                />
+                <q-btn
+                  unelevated
+                  no-caps
+                  icon="person_add"
+                  label="Nominate Employees"
+                  class="btn-primary"
+                  :disable="slotsFull"
+                  @click="openNominationDialog"
+                >
+                  <q-tooltip v-if="slotsFull">Slots are full</q-tooltip>
+                </q-btn>
               </div>
             </div>
 
-            <div class="field-label field-label-spaced">Reason for Nomination</div>
+            <q-table
+              flat
+              bordered
+              :rows="nominatedEmployees"
+              :columns="nominatedColumns"
+              row-key="nominated_employee_id"
+              :rows-per-page-options="[10, 20, 40, 60, 100]"
+              no-data-label="No nominations yet for this schedule."
+              :loading="tableLoading"
+              class="clean-table"
+            >
+              <template #body="props">
+                <q-tr :props="props">
+                  <q-td v-for="col in props.cols" :key="col.name" :props="props">
+                    <template v-if="col.name === 'is_attended'">
+                      <q-badge :color="props.row.is_attended ? 'green' : 'grey-6'">
+                        {{ props.row.is_attended ? "Yes" : "No" }}
+                      </q-badge>
+                    </template>
+                    <template v-else-if="col.name === 'nominate_status'">
+                      <q-badge
+                        class="badge-status"
+                        :class="{
+                          'status-approved': props.row.nominate_status === 'Approved',
+                          'status-disapproved': props.row.nominate_status === 'Disapproved',
+                          'status-pending': props.row.nominate_status === 'Pending',
+                        }"
+                      >
+                        {{ props.row.nominate_status }}
+                      </q-badge>
+                    </template>
+                    <template v-else-if="col.name === 'nominate_reason'">
+                      <span class="reason-cell">
+                        {{ truncateText(props.row.nominate_reason, 24) }}
+                        <q-tooltip max-width="300px" class="reason-tooltip">
+                          {{ props.row.nominate_reason }}
+                        </q-tooltip>
+                      </span>
+                    </template>
+                    <template v-else-if="col.name === 'action'">
+                      <div class="row-actions">
+                        <q-btn
+                          flat
+                          dense
+                          round
+                          icon="visibility"
+                          color="primary"
+                          @click.stop="viewNominationDetails(props.row)"
+                        >
+                          <q-tooltip>View Details</q-tooltip>
+                        </q-btn>
 
-            <q-input ref="suggestedReasonRef" v-model="suggestedReason" outlined type="textarea" rows="5"
-              placeholder="Enter reason for nomination" class="suggest-reason"
-              :rules="[val => !!val?.trim() || 'Reason is required']" />
-          </q-card-section>
+                        <q-btn
+                          flat
+                          dense
+                          round
+                          icon="edit"
+                          color="orange"
+                          @click.stop="openEditReasonDialog(props.row)"
+                        >
+                          <q-tooltip>Edit Reason</q-tooltip>
+                        </q-btn>
 
-          <q-card-actions align="right" class="dialog-actions">
-            <q-btn flat no-caps label="Cancel" color="red" @click="closeSuggestedDialog" />
-            <q-btn unelevated no-caps label="Confirm" color="green" class="save-dialog-btn"
-              :loading="employeeStore.loading" @click="confirmSuggestedNomination" />
-          </q-card-actions>
-        </q-card>
-      </q-dialog>
+                        <q-btn
+                          flat
+                          dense
+                          round
+                          icon="delete"
+                          color="negative"
+                          @click.stop="deleteNominatedEmployee(props.row)"
+                        >
+                          <q-tooltip>Remove Nomination</q-tooltip>
+                        </q-btn>
+                      </div>
+                    </template>
+                    <template v-else>
+                      {{ col.value }}
+                    </template>
+                  </q-td>
+                </q-tr>
+              </template>
+            </q-table>
+          </section>
+        </div>
+
+          <!-- RIGHT: STICKY NOMINATION FORM RAIL (UI) -->
+          <aside class="followup-rail">
+            <div class="rail-head">
+              <h2 class="rail-title">Nomination Form</h2>
+              <p class="rail-sub">Upload signed nomination form (1 document)</p>
+            </div>
+
+            <div class="rail-notice">
+              <q-icon name="info_outline" size="17px" class="rail-notice-icon" />
+              <p>
+                Upload the signed Nomination Form for this event schedule to complete your submission.
+              </p>
+            </div>
+
+            <ol class="followup-ledger">
+              <li class="followup-row">
+                <span class="followup-num" :class="{ 'is-done': Boolean(nominationFormFile) }">
+                  <q-icon v-if="nominationFormFile" name="check" size="13px" />
+                  <span v-else>1</span>
+                </span>
+                <div class="followup-copy">
+                  <div class="followup-label">Nomination Form</div>
+                  <div class="followup-formats">PDF, JPG, PNG</div>
+
+                  <q-file
+                    v-model="nominationFormFile"
+                    outlined
+                    dense
+                    clearable
+                    accept=".pdf,.jpg,.jpeg,.png"
+                    placeholder="Browse file"
+                    class="clean-input q-mt-xs"
+                    hide-bottom-space
+                  >
+                    <template #prepend>
+                      <q-icon name="upload_file" size="16px" />
+                    </template>
+                  </q-file>
+                </div>
+              </li>
+            </ol>
+
+            <div class="rail-actions">
+              <q-btn
+                unelevated
+                no-caps
+                icon="save"
+                label="Submit Nomination Form"
+                class="btn-primary full-width"
+                :disable="!nominationFormFile"
+                @click="submitNominationFormFile"
+              />
+            </div>
+
+            <div class="rail-summary">
+              <div class="rail-stat">
+                <span class="rail-stat-label">Required</span>
+                <strong class="rail-stat-val">1 doc</strong>
+              </div>
+              <div class="rail-stat-divider" />
+              <div class="rail-stat">
+                <span class="rail-stat-label">Status</span>
+                <strong class="rail-stat-val">{{ nominationFormFile ? "Ready" : "Pending" }}</strong>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <!-- SUGGESTED EMPLOYEE — NOMINATE DIALOG -->
+        <q-dialog v-model="showSuggestedDialog" persistent>
+          <q-card class="clean-dialog" style="width: 520px; max-width: 92vw;">
+            <q-card-section class="dialog-header">
+              <div class="block-title">Nominate Employee</div>
+              <div class="block-sub">{{ eventInfo.title_name }}</div>
+            </q-card-section>
+
+            <q-separator />
+
+            <q-card-section>
+              <div class="detail-grid detail-grid--2">
+                <div class="detail-item">
+                  <span class="detail-label">Control No.</span>
+                  <span class="detail-value">{{ suggestedEmployee?.control_no }}</span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">Status</span>
+                  <span class="detail-value">{{ suggestedEmployee?.status || "—" }}</span>
+                </div>
+                <div class="detail-item detail-item-wide">
+                  <span class="detail-label">Name</span>
+                  <span class="detail-value">{{ suggestedEmployee?.name }}</span>
+                </div>
+                <div class="detail-item detail-item-wide">
+                  <span class="detail-label">Position</span>
+                  <span class="detail-value">{{ suggestedEmployee?.position || "—" }}</span>
+                </div>
+              </div>
+
+              <div class="field-label field-label-spaced">Reason for Nomination</div>
+
+              <q-input
+                ref="suggestedReasonRef"
+                v-model="suggestedReason"
+                outlined
+                type="textarea"
+                rows="4"
+                placeholder="Enter reason for nomination"
+                class="clean-input suggest-reason"
+                :rules="[(val) => !!val?.trim() || 'Reason is required']"
+              />
+            </q-card-section>
+
+            <q-card-actions align="right" class="dialog-actions">
+              <q-btn flat no-caps label="Cancel" color="negative" @click="closeSuggestedDialog" />
+              <q-btn
+                unelevated
+                no-caps
+                label="Confirm"
+                class="btn-primary"
+                :loading="employeeStore.loading"
+                @click="confirmSuggestedNomination"
+              />
+            </q-card-actions>
+          </q-card>
+        </q-dialog>
+      </div>
     </div>
 
     <!-- =====================================================
@@ -377,14 +737,21 @@
     <q-dialog v-model="showNominationDialog" persistent>
       <q-card class="nomination-dialog">
         <q-card-section class="dialog-header">
-          <div class="section-title">Nominate Employees</div>
-          <div class="section-sub">{{ eventInfo.title_name }}</div>
+          <div class="block-title">Nominate Employees</div>
+          <div class="block-sub">{{ eventInfo.title_name }}</div>
         </q-card-section>
 
         <q-separator />
 
-        <q-stepper v-model="nominationStep" ref="nominationStepper" color="green" animated flat header-nav
-          class="nomination-stepper">
+        <q-stepper
+          v-model="nominationStep"
+          ref="nominationStepper"
+          color="positive"
+          animated
+          flat
+          header-nav
+          class="nomination-stepper"
+        >
           <!-- STEP 1: SELECT EMPLOYEES -->
           <q-step :name="1" title="Select Employees" icon="group" :done="nominationStep > 1">
             <q-banner v-if="attendeeLimit !== null" dense rounded class="bg-blue-1 text-blue-9 q-mb-md">
@@ -392,33 +759,58 @@
               (limit: {{ attendeeLimit }})
             </q-banner>
 
-            <q-input v-model="employeeSearch" outlined dense clearable placeholder="Search employees..."
-              class="office-search">
+            <q-input
+              v-model="employeeSearch"
+              outlined
+              dense
+              clearable
+              placeholder="Search employees..."
+              class="clean-input office-search"
+            >
               <template #prepend><q-icon name="search" /></template>
             </q-input>
 
-            <q-table flat bordered class="detail-table" :rows="filteredNominationEmployees" :columns="employeeColumns"
-              row-key="ControlNo" :loading="employeeStore.loading" selection="multiple"
-              v-model:selected="selectedNominees" :rows-per-page-options="[5, 10, 25, 50]">
+            <q-table
+              flat
+              bordered
+              class="clean-table"
+              :rows="filteredNominationEmployees"
+              :columns="employeeColumns"
+              row-key="ControlNo"
+              :loading="employeeStore.loading"
+              selection="multiple"
+              v-model:selected="selectedNominees"
+              :rows-per-page-options="[5, 10, 25, 50]"
+            >
               <!-- Walang "select all" sa header, para hindi ma-bypass ang leave check -->
-              <template #header-selection><span></span></template>
+              <template #header-selection><span /></template>
 
               <template #body="props">
                 <q-tr :props="props" :class="{ 'trained-row': props.row.isAlreadyTrained }">
                   <q-td auto-width>
-                    <q-spinner v-if="checkingControlNo === props.row.ControlNo" size="20px" color="green" />
-                    <q-checkbox v-else :model-value="props.selected" :disable="!!checkingControlNo"
-                      @update:model-value="onToggleEmployee(props, $event)" />
+                    <q-spinner v-if="checkingControlNo === props.row.ControlNo" size="20px" color="positive" />
+                    <q-checkbox
+                      v-else
+                      :model-value="props.selected"
+                      :disable="!!checkingControlNo"
+                      @update:model-value="onToggleEmployee(props, $event)"
+                    />
                   </q-td>
                   <q-td v-for="col in props.cols" :key="col.name" :props="props">
                     <template v-if="col.name === 'isAlreadyTrained'">
                       <q-badge :color="props.row.isAlreadyTrained ? 'red' : 'green'">
-                        {{ props.row.isAlreadyTrained ? 'Trained' : 'Not Trained' }}
+                        {{ props.row.isAlreadyTrained ? "Trained" : "Not Trained" }}
                       </q-badge>
                     </template>
                     <template v-else-if="col.name === 'action'">
-                      <q-btn flat dense round icon="visibility" color="primary"
-                        @click.stop="viewEmployeeRecord(props.row)">
+                      <q-btn
+                        flat
+                        dense
+                        round
+                        icon="visibility"
+                        color="primary"
+                        @click.stop="viewEmployeeRecord(props.row)"
+                      >
                         <q-tooltip>View Records</q-tooltip>
                       </q-btn>
                     </template>
@@ -431,7 +823,7 @@
 
               <template #no-data>
                 <div class="no-data-state">
-                  <q-icon name="person" size="40px" color="grey-4" />
+                  <q-icon name="person" size="36px" color="grey-4" />
                   <div>No employees found for this event title.</div>
                 </div>
               </template>
@@ -445,14 +837,29 @@
               <div>Walang napiling employee sa Step 1.</div>
             </div>
 
-            <q-table v-else flat bordered :rows="selectedNominees" :columns="reasonColumns" row-key="ControlNo"
-              :rows-per-page-options="[20, 40, 60, 80, 100]" class="detail-table">
+            <q-table
+              v-else
+              flat
+              bordered
+              :rows="selectedNominees"
+              :columns="reasonColumns"
+              row-key="ControlNo"
+              :rows-per-page-options="[20, 40, 60, 80, 100]"
+              class="clean-table"
+            >
               <template #body="props">
                 <q-tr :props="props">
                   <q-td v-for="col in props.cols" :key="col.name" :props="props">
                     <template v-if="col.name === 'nominate_reason'">
-                      <q-input v-model="nominationReasons[props.row.ControlNo]" dense outlined type="textarea" autogrow
-                        placeholder="Reason for nominating..." class="suggest-reason" />
+                      <q-input
+                        v-model="nominationReasons[props.row.ControlNo]"
+                        dense
+                        outlined
+                        type="textarea"
+                        autogrow
+                        placeholder="Reason for nominating..."
+                        class="clean-input suggest-reason"
+                      />
                     </template>
                     <template v-else>
                       {{ col.value }}
@@ -465,19 +872,54 @@
 
           <!-- STEP 3: CONFIRMATION -->
           <q-step :name="3" title="Confirmation" icon="fact_check">
-            <q-table flat bordered :rows="confirmationRows" :columns="confirmationColumns" row-key="control_no"
-              :rows-per-page-options="[20, 40, 60, 80, 100]" class="detail-table" />
+            <q-table
+              flat
+              bordered
+              :rows="confirmationRows"
+              :columns="confirmationColumns"
+              row-key="control_no"
+              :rows-per-page-options="[20, 40, 60, 80, 100]"
+              class="clean-table"
+            />
           </q-step>
 
           <template #navigation>
             <q-stepper-navigation class="dialog-actions">
               <q-space />
-              <q-btn v-if="nominationStep > 1" flat no-caps label="Back" @click="$refs.nominationStepper.previous()" />
-              <q-btn no-caps label="Cancel" v-close-popup color="red" @click="resetNominationDialog" />
-              <q-btn v-if="nominationStep < 3" unelevated no-caps label="Next" color="green"
-                :disable="nominationStep === 1 && !selectedNominees.length" @click="goToNextStep" />
-              <q-btn v-else unelevated no-caps label="Confirm & Nominate" class="save-dialog-btn" color="green"
-                :loading="employeeStore.loading" @click="submitNomination" />
+              <q-btn
+                v-if="nominationStep > 1"
+                flat
+                no-caps
+                label="Back"
+                class="btn-ghost"
+                @click="$refs.nominationStepper.previous()"
+              />
+              <q-btn
+                flat
+                no-caps
+                label="Cancel"
+                color="negative"
+                v-close-popup
+                @click="resetNominationDialog"
+              />
+              <q-btn
+                v-if="nominationStep < 3"
+                unelevated
+                no-caps
+                label="Next"
+                class="btn-primary"
+                :disable="nominationStep === 1 && !selectedNominees.length"
+                @click="goToNextStep"
+              />
+              <q-btn
+                v-else
+                unelevated
+                no-caps
+                label="Confirm & Nominate"
+                class="btn-primary"
+                :loading="employeeStore.loading"
+                @click="submitNomination"
+              />
             </q-stepper-navigation>
           </template>
         </q-stepper>
@@ -486,11 +928,11 @@
 
     <!-- EMPLOYEE TRAINING RECORD DIALOG -->
     <q-dialog v-model="showEmployeeRecordDialog">
-      <q-card style="width:100%; max-width: 90vw;">
+      <q-card class="clean-dialog" style="width: 100%; max-width: 90vw;">
         <q-card-section class="dialog-header">
-          <div class="section-title">{{ viewedEmployee?.name }}</div>
-          <div class="section-sub">
-            {{ viewedEmployee?.position }} — {{ viewedEmployee?.office }}
+          <div class="block-title">{{ viewedEmployee?.name4 || viewedEmployee?.name }}</div>
+          <div class="block-sub">
+            {{ viewedEmployee?.Designation || viewedEmployee?.position }} — {{ viewedEmployee?.office }}
           </div>
         </q-card-section>
 
@@ -504,7 +946,7 @@
             </div>
             <div class="detail-item">
               <span class="detail-label">Training Count</span>
-              <span class="detail-value">{{ viewedEmployee?.trainingCount }}</span>
+              <span class="detail-value">{{ viewedEmployee?.trainingCount ?? 0 }}</span>
             </div>
             <div class="detail-item">
               <span class="detail-label">Already Trained</span>
@@ -515,45 +957,71 @@
           <div class="field-label field-label-spaced" v-if="viewedEmployee?.x_training?.length">
             Training History
           </div>
-          <q-table v-if="viewedEmployee?.x_training?.length" flat bordered dense class="detail-table"
-            :rows="viewedEmployee.x_training" :columns="trainingColumns" row-key="training" hide-pagination
-            :rows-per-page-options="[0]" />
+          <q-table
+            v-if="viewedEmployee?.x_training?.length"
+            flat
+            bordered
+            dense
+            class="clean-table"
+            :rows="viewedEmployee.x_training"
+            :columns="trainingColumns"
+            row-key="training"
+            hide-pagination
+            :rows-per-page-options="[0]"
+          />
           <div v-else class="table-empty">No training history yet.</div>
         </q-card-section>
 
-        <q-card-actions align="right">
-          <q-btn color="green" no-caps label="Close" v-close-popup />
+        <q-card-actions align="right" class="dialog-actions">
+          <q-btn unelevated no-caps label="Close" class="btn-primary" v-close-popup />
         </q-card-actions>
       </q-card>
     </q-dialog>
 
     <!-- EDIT REASON DIALOG -->
     <q-dialog v-model="showEditReasonDialog">
-      <q-card style="width: 480px; max-width: 90vw;">
+      <q-card class="clean-dialog" style="width: 480px; max-width: 92vw;">
         <q-card-section class="dialog-header">
-          <div class="section-title">Edit Nomination Reason</div>
-          <div class="section-sub">{{ editingReasonRow?.full_name }}</div>
+          <div class="block-title">Edit Nomination Reason</div>
+          <div class="block-sub">{{ editingReasonRow?.full_name }}</div>
         </q-card-section>
 
         <q-separator />
 
         <q-card-section>
           <div class="field-label q-mb-sm">RELEVANCE OF THE TRAINING TO THE NATURE OF WORK</div>
-          <q-input v-model="editReasonText" outlined type="textarea" autogrow dense 
-            placeholder="Reason for nominating..." :rules="[val => !!val?.trim() || 'Reason is required']" />
+          <q-input
+            v-model="editReasonText"
+            outlined
+            type="textarea"
+            autogrow
+            dense
+            class="clean-input"
+            placeholder="Reason for nominating..."
+            :rules="[(val) => !!val?.trim() || 'Reason is required']"
+          />
         </q-card-section>
 
         <q-card-actions align="right" class="dialog-actions">
-          <q-btn flat no-caps label="Cancel" v-close-popup />
-          <q-btn unelevated no-caps label="Save" color="green" class="save-dialog-btn" :loading="employeeStore.loading"
-            @click="saveEditedReason" />
+          <q-btn flat no-caps label="Cancel" color="negative" v-close-popup />
+          <q-btn
+            unelevated
+            no-caps
+            label="Save"
+            class="btn-primary"
+            :loading="employeeStore.loading"
+            @click="saveEditedReason"
+          />
         </q-card-actions>
       </q-card>
     </q-dialog>
 
     <!-- NOMINATION DETAILS MODAL -->
-    <EmployeeNominationModal v-model="showNominationDetailsDialog" :employee-data="viewedNomination || {}"
-      :loading="loadingEmployeeInfo" />
+    <EmployeeNominationModal
+      v-model="showNominationDetailsDialog"
+      :employee-data="viewedNomination || {}"
+      :loading="loadingEmployeeInfo"
+    />
   </q-page>
 </template>
 
@@ -633,6 +1101,16 @@ export default defineComponent({
     const viewedEmployee = ref(null);
     const showFormPreview = ref(false);
     const formPreviewUrl = ref("");
+    const nominationFormFile = ref(null);
+
+    function submitNominationFormFile() {
+      if (!nominationFormFile.value) return;
+      Notify.create({
+        type: "info",
+        position: "top-right",
+        message: "Nomination Form upload API is not yet connected.",
+      });
+    }
 
     const {
       isLoading: isNominationFormLoading,
@@ -1273,6 +1751,8 @@ export default defineComponent({
       formPreviewUrl,
       closeFormPreview,
       inHouseNominationPreview,
+      nominationFormFile,
+      submitNominationFormFile,
       isAnyNominationFormLoading,
       isNominationFormLoading,
       scheduleId,
@@ -1292,295 +1772,538 @@ export default defineComponent({
 
 <style scoped>
 /* =========================================================
-   PAGE
+   DESIGN TOKENS & PAGE SHELL (Aligned with EventRequestDetailsPage)
 ========================================================= */
 .event-page {
+  --ink-primary: #0f2433;
+  --ink-secondary: #435b6c;
+  --ink-muted: #647a89;
+  --surface-page: #f5f7f9;
+  --surface-card: #ffffff;
+  --surface-subtle: #f8fafb;
+  --border-hairline: #dfe6ec;
+  --border-strong: #c7d4de;
+  --brand-emerald: #0c8f3d;
+  --brand-emerald-hover: #097631;
+  --brand-emerald-soft: #e6f6ec;
+  --brand-emerald-ink: #086e33;
+
   min-height: 100%;
-  padding: 20px;
-  color: #19354a;
+  padding: 20px 24px 36px;
+  background: var(--surface-page);
+  color: var(--ink-primary);
+}
+
+.page-shell {
+  width: 100%;
+  max-width: 1520px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
 }
 
 .details-col {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
   min-width: 0;
 }
 
 /* =========================================================
-   HEADER
+   MASTHEAD
 ========================================================= */
-.page-heading {
+.masthead {
+  background: var(--surface-card);
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.masthead-body {
+  padding: 18px 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.masthead-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  padding: 22px 26px;
-  border: 1px solid #e3eaf0;
-  border-radius: 16px;
-  background: linear-gradient(115deg, #ffffff 0%, #f5f9fc 100%);
-  box-shadow: 0 5px 18px rgba(25, 53, 74, 0.045);
+  gap: 12px;
 }
 
-.page-heading-copy {
-  min-width: 0;
-}
-
-.page-eyebrow {
+.masthead-badges {
   display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.back-link {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #16a84a;
-  font-size: 11px;
-  font-weight: 750;
-  letter-spacing: 0.8px;
-  text-transform: uppercase;
+  padding: 4px 8px 4px 4px;
+  margin-left: -4px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
 }
 
-.page-heading h5 {
-  margin: 6px 0 5px;
-  color: #19354a;
-  font-size: 23px;
-  font-weight: 750;
-  line-height: 1.25;
+.back-link:hover {
+  color: var(--ink-primary);
+  background: var(--surface-subtle);
 }
 
-.page-heading p {
-  margin: 0;
-  color: #718089;
-  font-size: 13px;
-}
-
-.heading-actions {
-  display: flex;
+.source-badge {
+  display: inline-flex;
   align-items: center;
-  flex: 0 0 auto;
-  gap: 10px;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
 }
 
-.back-btn {
-  flex: 0 0 auto;
-  min-height: 38px;
-  padding: 0 12px;
-  border: 1px solid #dfe7ed;
-  border-radius: 9px;
-  background: #ffffff;
-  color: #31546b;
-  font-size: 12px;
-  font-weight: 650;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.back-btn:hover {
-  border-color: #bfd2e1;
-  background: #f4f8fb;
+.source-neutral {
+  background: #e9f1fa;
+  color: #1d5b9c;
 }
 
 .pill {
-  padding: 4px 12px;
-  border-radius: 20px;
-  font-size: 11px;
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
   text-transform: capitalize;
 }
 
 .pill-status {
-color: #b8860b;
-  background: #fbf3df;
+  color: #8a5a00;
+  background: #fdf3dc;
 }
 
 .pill-status.status-ongoing {
-  color: #087c42;
-  background: #e1f7e7;
+  color: var(--brand-emerald-ink);
+  background: var(--brand-emerald-soft);
 }
 
 .pill-status.status-completed {
-  color: #2b6cb0;
-  background: #eef1f2;
+  color: #1d5b9c;
+  background: #e9f1fa;
 }
 
 .pill-status.status-cancelled {
-  color: #c73f3f;
-  background: #fbe9e9;
+  color: #b42318;
+  background: #fceaea;
 }
 
-.error-state {
-  padding: 20px;
-  border-radius: 10px;
-  background: #fbe9e9;
-  color: #c73f3f;
-  font-size: 13px;
-}
-
-.table-empty {
-  padding: 30px 0;
-  text-align: center;
-  color: #8a989e;
-  font-size: 12px;
-}
-
-.no-data-state {
+.masthead-main {
   display: flex;
-  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+
+.page-title {
+  margin: 0;
+  color: var(--ink-primary);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.page-subtitle {
+  margin: 4px 0 0;
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 1.45;
+  max-width: 72ch;
+}
+
+.readiness-pill {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 30px 0;
-  color: #9aa9b2;
-  font-size: 12.5px;
+  gap: 7px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.readiness-pill.is-complete {
+  border-color: #b7e4c2;
+  background: var(--brand-emerald-soft);
+  color: var(--brand-emerald-ink);
+}
+
+.readiness-pill.is-low {
+  border-color: #f3dcb0;
+  background: #fdf3dc;
+  color: #9a5b08;
+}
+
+.readiness-pill.is-full {
+  border-color: #f3c4c4;
+  background: #fceaea;
+  color: #b42318;
 }
 
 /* =========================================================
-   CARD + SECTION HEAD
+   STAT STRIP
 ========================================================= */
-.detail-card {
-  overflow: hidden;
-  border: 1px solid #e3eaf0;
-  border-radius: 16px;
-  background: #ffffff;
-  box-shadow: 0 5px 18px rgba(25, 53, 74, 0.05);
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
 }
 
-.section-head {
+.stat-card {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 16px 22px;
-  border-bottom: 1px solid #edf1ef;
-  background: linear-gradient(110deg, #fbfdff 0%, #f6f9fb 100%);
+  gap: 14px;
+  padding: 15px 18px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  background: var(--surface-card);
 }
 
-.section-head-wrap {
-  flex-wrap: wrap;
+.stat-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
 }
 
-.section-head-text {
-  flex: 1;
-  min-width: 200px;
+.tone-blue {
+  color: #1d5b9c;
+  background: #e9f1fa;
 }
 
-.section-icon {
-  color: #16a84a;
+.tone-green {
+  color: var(--brand-emerald-ink);
+  background: var(--brand-emerald-soft);
+}
+
+.tone-amber {
+  color: #9a5b08;
+  background: #fdf3dc;
+}
+
+.tone-red {
+  color: #b42318;
+  background: #fceaea;
+}
+
+.stat-value {
+  color: var(--ink-primary);
   font-size: 20px;
+  font-weight: 700;
+  line-height: 1.1;
 }
 
-.section-title {
-  color: #19354a;
-  font-size: 15px;
-  font-weight: 750;
-}
-
-.section-sub {
-  margin-top: 2px;
-  color: #8a989e;
+.stat-label {
+  margin-top: 3px;
+  color: var(--ink-muted);
   font-size: 11.5px;
+  font-weight: 500;
+}
+
+/* =========================================================
+   TWO-COLUMN WORKSPACE & STICKY NOMINATION FORM RAIL
+========================================================= */
+.workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 18px;
+  align-items: start;
+}
+
+.surface-card {
+  min-width: 0;
+  background: var(--surface-card);
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.followup-rail {
+  position: sticky;
+  top: 16px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.rail-head {
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--border-hairline);
+  background: var(--surface-subtle);
+}
+
+.rail-title {
+  margin: 0;
+  color: var(--ink-primary);
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.rail-sub {
+  margin: 3px 0 0;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.rail-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 14px 16px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--brand-emerald-soft);
+  color: #16522d;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.rail-notice p {
+  margin: 0;
+}
+
+.rail-notice-icon {
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+
+.followup-ledger {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0 20px;
+}
+
+.followup-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0;
+}
+
+.followup-num {
+  flex: 0 0 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.followup-num.is-done {
+  background: var(--brand-emerald);
+  color: #ffffff;
+}
+
+.followup-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.followup-label {
+  color: var(--ink-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.38;
+}
+
+.followup-formats {
+  margin-top: 2px;
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+
+.rail-actions {
+  padding: 12px 16px 16px;
+}
+
+.rail-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border-hairline);
+  background: var(--surface-subtle);
+}
+
+.rail-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.rail-stat-label {
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+
+.rail-stat-val {
+  color: var(--ink-primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.rail-stat-divider {
+  width: 1px;
+  height: 26px;
+  background: var(--border-hairline);
+}
+
+.form-block {
+  padding: 24px;
+}
+
+.form-block + .form-block {
+  border-top: 1px solid var(--border-hairline);
+}
+
+.block-head {
+  margin-bottom: 16px;
+}
+
+.block-head--row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.block-title {
+  margin: 0;
+  color: var(--ink-primary);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.block-sub {
+  margin: 3px 0 0;
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.count-pill {
+  padding: 4px 10px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
 }
 
 .head-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 /* =========================================================
-   SCHEDULE DETAILS DROPDOWN
+   READONLY INPUTS & COMPETENCIES
 ========================================================= */
-.details-expansion :deep(.details-header) {
-  padding: 14px 22px;
-  background: linear-gradient(110deg, #fbfdff 0%, #f6f9fb 100%);
-}
-
-.details-expansion :deep(.details-header:hover) {
-  background: #f3f7fa;
-}
-
-.details-expansion.q-expansion-item--expanded :deep(.details-header) {
-  border-bottom: 1px solid #edf1ef;
-}
-
-.details-avatar {
-  min-width: 0;
-  padding-right: 4px;
-}
-
-.details-hint {
-  color: #607987;
-  font-size: 11.5px;
+.field-label {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--ink-secondary);
+  font-size: 12px;
   font-weight: 600;
 }
 
-.details-expansion :deep(.details-expand-icon) {
-  color: #607987;
-}
-
-/* =========================================================
-   STEPPER
-========================================================= */
-.schedule-stepper {
-  background: transparent;
-  box-shadow: none;
-}
-
-.schedule-stepper :deep(.q-stepper__header) {
-  border-bottom: 1px solid #edf1f4;
-}
-
-.schedule-stepper :deep(.q-stepper__tab) {
-  padding: 14px 18px;
-}
-
-.schedule-stepper :deep(.q-stepper__step-inner) {
-  padding: 20px 22px 22px;
-}
-
-/* =========================================================
-   OVERVIEW
-========================================================= */
-.field-label {
-  color: #8193a0;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-}
-
 .field-label-spaced {
-  margin: 22px 0 10px;
+  margin: 18px 0 8px;
 }
 
-.event-title-lg {
-  margin: 4px 0 0;
-  color: #172431;
-  font-size: 19px;
-  font-weight: 750;
-  line-height: 1.4;
-  letter-spacing: -0.2px;
+.clean-input :deep(.q-field__control) {
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.clean-input :deep(.q-field__prepend) {
+  color: var(--ink-muted);
+}
+
+.readonly-input :deep(.q-field__control) {
+  background: var(--surface-subtle);
+}
+
+.readonly-multiline :deep(.q-field__control) {
+  height: auto;
+  min-height: 40px;
+}
+
+.readonly-multiline :deep(.q-field__prepend) {
+  align-items: flex-start;
+  padding-top: 11px;
+  height: auto;
+}
+
+.readonly-multiline :deep(textarea.q-field__native) {
+  min-height: 22px !important;
+  padding-top: 9px;
+  padding-bottom: 9px;
+  line-height: 1.45;
+  resize: none;
+  overflow-wrap: anywhere;
+}
+
+.competency-section {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--border-hairline);
 }
 
 .detail-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
-  margin-top: 16px;
 }
 
 .detail-grid--2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-top: 0;
 }
 
 .detail-item {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
   padding: 11px 13px;
-  border: 1px solid #e9eef2;
-  border-radius: 10px;
-  background: #fbfcfd;
+  border: 1px solid var(--border-hairline);
+  border-radius: 9px;
+  background: var(--surface-subtle);
 }
 
 .detail-item-wide {
@@ -1588,40 +2311,41 @@ color: #b8860b;
 }
 
 .detail-label {
-  color: #8193a0;
-  font-size: 10px;
+  color: var(--ink-muted);
+  font-size: 10.5px;
   font-weight: 700;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 .detail-value {
-  color: #263d4c;
-  font-size: 13.5px;
-  font-weight: 550;
-  line-height: 1.45;
+  color: var(--ink-primary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
-/* COMPETENCIES */
 .competency-groups {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
+  margin-top: 6px;
 }
 
 .competency-group-block {
-  padding: 12px 16px;
-  border-left: 3px solid transparent;
-  border-radius: 10px;
-  background: #fbfcfd;
+  padding: 12px 14px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 9px;
+  background: var(--surface-subtle);
 }
 
 .competency-group-title {
-  margin-bottom: 9px;
-  font-size: 10px;
+  margin-bottom: 8px;
+  color: var(--ink-primary);
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
@@ -1633,294 +2357,204 @@ color: #b8860b;
 
 .tag {
   padding: 4px 10px;
+  border: 1px solid var(--border-hairline);
   border-radius: 6px;
-  font-size: 10.5px;
-  font-weight: 600;
-}
-
-.competency-core {
-  border-left-color: #2b6cb0;
-}
-
-.competency-core .competency-group-title {
-  color: #2b6cb0;
-}
-
-.competency-core .tag {
-  background: #e7f0fb;
-  color: #2b6cb0;
-}
-
-.competency-technical {
-  border-left-color: #7c3aed;
-}
-
-.competency-technical .competency-group-title {
-  color: #7c3aed;
-}
-
-.competency-technical .tag {
-  background: #f1e9fd;
-  color: #7c3aed;
-}
-
-.competency-leadership {
-  border-left-color: #d97706;
-}
-
-.competency-leadership .competency-group-title {
-  color: #d97706;
-}
-
-.competency-leadership .tag {
-  background: #fdf3e0;
-  color: #d97706;
+  background: var(--surface-card);
+  color: var(--ink-primary);
+  font-size: 11.5px;
+  font-weight: 500;
 }
 
 /* =========================================================
-   SESSIONS (DATES + SPEAKERS)
+   SCHEDULE DATES & TIME
 ========================================================= */
-.date-list {
+.schedule-list {
   display: flex;
   flex-direction: column;
+}
+
+.schedule-block-item {
+  padding: 14px 0;
+  border-bottom: 1px solid #edf2f5;
+}
+
+.schedule-block-item:first-child {
+  padding-top: 2px;
+}
+
+.schedule-block-item:last-child {
+  padding-bottom: 2px;
+  border-bottom: none;
+}
+
+.schedule-row {
+  display: flex;
+  align-items: flex-end;
   gap: 12px;
 }
 
-.date-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 1px solid #e9eef2;
-  border-radius: 12px;
-  background: #fbfcfd;
-}
-
-.date-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.date-main {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #172431;
-  font-size: 14px;
-}
-
-.date-icon {
-  color: #16a84a;
-  font-size: 18px;
-}
-
-.time-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.time-chip {
+.schedule-day {
+  flex: 0 0 64px;
+  height: 40px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 11px;
-  border-radius: 20px;
-  background: #e7f0fb;
-  color: #2b6cb0;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--brand-emerald-soft);
+  color: var(--brand-emerald-ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.schedule-fields {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.schedule-field {
+  min-width: 0;
+}
+
+.schedule-speakers-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  padding-left: 76px;
+}
+
+.speakers-label {
+  color: var(--ink-muted);
   font-size: 11.5px;
   font-weight: 600;
 }
 
-.speaker-block {
+.speakers-chip-row {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px dashed #e1e8ec;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.speaker-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.speaker-item {
-  display: flex;
+.speaker-chip {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 13px;
-  border: 1px solid #e9eef2;
-  border-radius: 10px;
-  background: #ffffff;
-  color: #2c3e4a;
-  font-size: 12.5px;
-  line-height: 1.45;
-}
-
-.speaker-info {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.speaker-meta {
-  color: #718089;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--ink-primary);
   font-size: 11.5px;
 }
 
+.speaker-chip-meta {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
 .muted-text {
-  color: #aab5bb;
+  color: var(--ink-muted);
   font-size: 12px;
 }
 
 .empty-box {
-  padding: 16px;
-  border: 1px dashed #dde5ea;
+  padding: 18px;
+  border: 1px dashed var(--border-strong);
   border-radius: 10px;
-  color: #aab5bb;
+  background: var(--surface-subtle);
+  color: var(--ink-muted);
   font-size: 12.5px;
   text-align: center;
 }
 
 /* =========================================================
-   STAT CARDS
-========================================================= */
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.stat-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
-  border: 1px solid #e3eaf0;
-  border-radius: 12px;
-  background: #ffffff;
-  box-shadow: 0 3px 12px rgba(25, 53, 74, 0.04);
-}
-
-.stat-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-}
-
-.tone-blue {
-  color: #2b6cb0;
-  background: #e7f0fb;
-}
-
-.tone-green {
-  color: #087c42;
-  background: #e1f7e7;
-}
-
-.tone-amber {
-  color: #b7791f;
-  background: #fdf3dc;
-}
-
-.tone-red {
-  color: #c73f3f;
-  background: #fbe9e9;
-}
-
-.stat-value {
-  color: #19354a;
-  font-size: 22px;
-  font-weight: 750;
-  line-height: 1.1;
-}
-
-.stat-label {
-  margin-top: 3px;
-  color: #718089;
-  font-size: 11.5px;
-}
-
-/* =========================================================
    TABLES
 ========================================================= */
-.detail-table {
-  box-shadow: none;
-  padding: 0 18px 12px;
+.clean-table {
+  border-radius: 10px;
+  border-color: var(--border-hairline);
+  overflow: hidden;
 }
 
 .nominee-table {
   max-height: 55vh;
 }
 
-.detail-table :deep(.q-table__middle) {
+.clean-table :deep(.q-table__middle) {
   overflow-x: auto;
 }
 
-.detail-table :deep(thead tr) {
-  background: #f6f9fb;
-}
-
-.detail-table :deep(thead th) {
+.clean-table :deep(thead th) {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: #f6f9fb;
-  color: #587080;
-  font-size: 10px;
-  font-weight: 750;
-  letter-spacing: 0.45px;
+  background: #f8fafb;
+  color: #435b6c;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
 }
 
-.detail-table :deep(tbody td) {
-  height: 54px;
-  color: #344b5a;
-  font-size: 12px;
+.clean-table :deep(tbody td) {
+  height: 50px;
+  color: #0f2433;
+  font-size: 12.5px;
 }
 
-.detail-table :deep(tbody tr:hover) {
-  background: #f8fbfd;
+.clean-table :deep(tbody tr:hover) {
+  background: #f8fafb;
+}
+
+.table-empty {
+  padding: 28px 0;
+  text-align: center;
+  color: var(--ink-muted);
+  font-size: 12.5px;
+}
+
+.no-data-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 0;
+  color: #647a89;
+  font-size: 12.5px;
 }
 
 .row-actions {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   white-space: nowrap;
 }
 
 .badge-status {
   padding: 4px 10px;
-  border-radius: 20px;
-  font-size: 10.5px;
+  border-radius: 999px;
+  font-size: 11px;
   font-weight: 700;
 }
 
 .badge-status.status-pending {
-  color: #b7791f;
+  color: #9a5b08;
   background: #fdf3dc;
 }
 
 .badge-status.status-approved {
-  color: #087c42;
-  background: #e1f7e7;
+  color: var(--brand-emerald-ink);
+  background: var(--brand-emerald-soft);
 }
 
 .badge-status.status-disapproved {
-  color: #c73f3f;
-  background: #fbe9e9;
+  color: #b42318;
+  background: #fceaea;
 }
 
 .reason-cell {
@@ -1928,7 +2562,7 @@ color: #b8860b;
 }
 
 .reason-tooltip {
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 1.5;
 }
 
@@ -1943,36 +2577,50 @@ color: #b8860b;
 /* =========================================================
    BUTTONS
 ========================================================= */
-.nominate-btn,
-.nominate-form-btn {
+.btn-primary,
+.btn-outline,
+.btn-ghost {
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.btn-primary {
   min-height: 36px;
   padding: 0 16px;
-  border-radius: 9px;
-  font-size: 12px;
-  font-weight: 650;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-.nominate-btn {
+  background: var(--brand-emerald, #0c8f3d);
   color: #ffffff;
-  background: linear-gradient(135deg, #18b64d, #0ca344);
-  box-shadow: 0 3px 8px rgba(12, 163, 68, 0.16);
+  transition: background-color 0.15s ease;
 }
 
-.nominate-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 14px rgba(12, 163, 68, 0.22);
+.btn-primary:hover {
+  background: var(--brand-emerald-hover, #097631);
 }
 
-.nominate-form-btn--light {
-  border: 1px solid #d5e1e9;
-  background: #ffffff;
-  color: #24699b;
+.btn-outline {
+  padding: 3px 12px;
+  color: var(--brand-emerald-ink, #086e33);
+  border-color: #b7e4c2;
 }
 
-.nominate-form-btn--light:hover {
-  border-color: #b7d0e2;
-  background: #f2f8fc;
+.btn-outline:hover {
+  background: var(--brand-emerald-soft, #e6f6ec);
+}
+
+.btn-action-height {
+  min-height: 36px;
+  padding: 0 14px;
+}
+
+.btn-ghost {
+  min-height: 36px;
+  padding: 0 14px;
+  color: var(--ink-secondary, #435b6c);
+}
+
+.btn-ghost:hover {
+  background: #e9eff4;
+  color: var(--ink-primary, #0f2433);
 }
 
 /* =========================================================
@@ -1981,15 +2629,15 @@ color: #b8860b;
 .slots-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  margin-left: 10px;
-  padding: 3px 11px;
-  border: 1px solid #cdeedb;
-  border-radius: 20px;
-  background: #e1f7e7;
-  color: #087c42;
+  gap: 5px;
+  margin-left: 8px;
+  padding: 2px 10px;
+  border: 1px solid #b7e4c2;
+  border-radius: 999px;
+  background: var(--brand-emerald-soft);
+  color: var(--brand-emerald-ink);
   font-size: 11.5px;
-  font-weight: 700;
+  font-weight: 600;
   vertical-align: middle;
 }
 
@@ -1999,22 +2647,36 @@ color: #b8860b;
 
 .slots-pill.slots-low {
   border-color: #f3dcb0;
-  background: #fdf3e0;
-  color: #b45f06;
+  background: #fdf3dc;
+  color: #9a5b08;
 }
 
 .slots-pill.slots-full {
   border-color: #f3c4c4;
-  background: #fbe9e9;
-  color: #c73f3f;
+  background: #fceaea;
+  color: #b42318;
 }
 
 /* =========================================================
    DIALOGS
 ========================================================= */
+.clean-dialog,
+.nomination-dialog {
+  border: 1px solid #dfe6ec;
+  border-radius: 14px;
+  color: #0f2433;
+}
+
+.nomination-dialog {
+  width: 100%;
+  max-width: 90vw;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
 .dialog-header {
   padding: 16px 20px;
-  background: linear-gradient(110deg, #fbfdff 0%, #f6f9fb 100%);
+  background: #f8fafb;
 }
 
 .dialog-actions {
@@ -2022,17 +2684,8 @@ color: #b8860b;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  padding: 13px 20px;
-  border-top: 1px solid #edf1ef;
-}
-
-.nomination-dialog {
-  width: 100%;
-  max-width: 90vw;
-  overflow-y: auto;
-  border: 1px solid #e3eaf0;
-  border-radius: 16px;
-  box-shadow: 0 16px 48px rgba(25, 53, 74, 0.18);
+  padding: 12px 20px;
+  border-top: 1px solid #dfe6ec;
 }
 
 .nomination-stepper {
@@ -2040,34 +2693,38 @@ color: #b8860b;
 }
 
 .nomination-stepper :deep(.q-stepper__header) {
-  border-bottom: 1px solid #edf1f4;
+  border-bottom: 1px solid #dfe6ec;
 }
 
 .office-search {
   margin-bottom: 14px;
 }
 
-.suggest-reason :deep(.q-field__control) {
-  height: auto;
-  border-radius: 10px;
-  padding: 0 4px;
-}
-
 .suggest-reason :deep(textarea.q-field__native) {
-  min-height: 90px;
-  padding: 12px 10px;
-  font-size: 13px;
-  line-height: 1.5;
-  resize: vertical;
-}
-
-.suggest-reason :deep(textarea.q-field__native::placeholder) {
-  color: #8a989e;
+  min-height: 76px;
+  font-size: 12.5px;
+  line-height: 1.45;
 }
 
 /* =========================================================
    RESPONSIVE
 ========================================================= */
+@media (max-width: 1120px) {
+  .workspace-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .followup-rail {
+    position: static;
+  }
+}
+
+@media (max-width: 1024px) {
+  .competency-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 900px) {
   .stat-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2078,39 +2735,41 @@ color: #b8860b;
   }
 }
 
-@media (max-width: 760px) {
-  .speaker-list {
+@media (max-width: 720px) {
+  .event-page {
+    padding: 12px 12px 24px;
+  }
+
+  .masthead-body {
+    padding: 16px;
+  }
+
+  .page-title {
+    font-size: 18.5px;
+  }
+
+  .form-block {
+    padding: 18px 16px;
+  }
+
+  .schedule-fields {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .schedule-stepper :deep(.q-stepper__tab) {
-    padding: 12px 10px;
+  .schedule-row {
+    flex-direction: column;
+    align-items: stretch;
   }
 
-  .schedule-stepper :deep(.q-stepper__caption) {
-    display: none;
-  }
-}
-
-@media (max-width: 650px) {
-  .event-page {
-    padding: 12px;
-    gap: 12px;
+  .schedule-day {
+    width: auto;
+    height: auto;
+    padding: 4px 10px;
+    align-self: flex-start;
   }
 
-  .page-heading {
-    flex-direction: column-reverse;
-    align-items: flex-start;
-    gap: 14px;
-    padding: 18px;
-  }
-
-  .heading-actions {
-    flex-wrap: wrap;
-  }
-
-  .page-heading h5 {
-    font-size: 20px;
+  .schedule-speakers-row {
+    padding-left: 0;
   }
 
   .head-actions {
@@ -2120,18 +2779,9 @@ color: #b8860b;
   .head-actions .q-btn {
     flex: 1 1 auto;
   }
-
-  .schedule-stepper :deep(.q-stepper__step-inner) {
-    padding: 16px;
-  }
-
-  .detail-table {
-    padding: 0 8px 8px;
-  }
 }
 
 @media (max-width: 560px) {
-
   .stat-grid,
   .detail-grid {
     grid-template-columns: minmax(0, 1fr);

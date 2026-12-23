@@ -157,6 +157,29 @@
             <span class="assessment-summary-meta">{{ testStatus(test) }}</span>
           </div>
         </div>
+        <div class="section-divider"></div>
+
+        <div class="assessment-header">
+          <div class="section-title forms-title">Feedback</div>
+
+          <div class="assessment-header-actions">
+            <q-btn v-if="!feedbackForm" outline no-caps icon="add" label="Create Feedback" class="create-assessment-btn"
+              @click="openFeedbackDialog" />
+            <template v-else>
+              <q-btn outline no-caps dense icon="edit" label="Edit Feedback" class="create-assessment-btn"
+                @click="openFeedbackDialog" />
+              <q-btn flat no-caps dense icon="close" label="Remove" class="remove-assessment-btn"
+                @click="removeFeedback" />
+            </template>
+          </div>
+        </div>
+        <div v-if="feedbackForm" class="assessment-summary">
+          <div class="assessment-summary-row">
+            <q-icon name="check_circle" color="green-7" size="18px" />
+            <span class="assessment-summary-label">{{ feedbackForm.title }}</span>
+            <span class="assessment-summary-meta">{{ feedbackSummary }}</span>
+          </div>
+        </div>
       </template>
 
       <!-- =======================================================
@@ -1036,6 +1059,133 @@
     <GoogleFormBuilderDialog v-model="showGoogleFormDialog" :event-title="eventForm.title_name || ''"
       :test-label="builderLabel" :initial-form="builderInitialForm" :taken-titles="builderTakenTitles"
       @save="onSaveGoogleForm" />
+    <!-- =========================================================
+     FEEDBACK DIALOG (left: setup, right: preview)
+========================================================== -->
+    <q-dialog v-model="showFeedbackSetupDialog">
+      <q-card class="assessment-dialog">
+        <EventDialogHeader title="Create Feedback"
+          subtitle="Build the feedback form that employees will answer for this event." />
+
+        <q-separator />
+
+        <q-card-section class="assessment-dialog-body">
+          <div class="assessment-modal-grid">
+            <!-- ================= LEFT: SETUP ================= -->
+            <div class="assessment-modal-left">
+              <div class="test-card test-card--active">
+                <div class="test-card-header">
+                  <div class="test-card-title">{{ feedbackForm?.title || 'Feedback Form' }}</div>
+
+                  <div class="row items-center q-gutter-xs">
+                    <q-btn outline no-caps dense :icon="feedbackForm ? 'edit' : 'add'"
+                      :label="feedbackForm ? 'Edit Form' : 'Create Form'" class="create-assessment-btn"
+                      @click="openFeedbackBuilder" />
+
+                    <q-btn v-if="feedbackForm" flat round dense icon="delete" class="delete-btn"
+                      @click="removeFeedback">
+                      <q-tooltip>Clear Form</q-tooltip>
+                    </q-btn>
+                  </div>
+                </div>
+
+                <div v-if="feedbackForm" class="test-form-summary">
+                  <q-icon name="description" size="18px" color="green-7" />
+                  <div class="test-form-summary-text">
+                    <div class="test-form-summary-title">{{ feedbackForm.title }}</div>
+                    <div class="test-form-summary-meta">{{ feedbackSummary }}</div>
+                  </div>
+                </div>
+                <div v-else class="test-form-summary-meta">No form yet.</div>
+              </div>
+            </div>
+
+            <!-- ================= RIGHT: PREVIEW ================= -->
+            <div class="assessment-modal-right">
+              <div class="preview-label">Preview</div>
+
+              <div class="preview-card">
+                <div class="preview-event">{{ feedbackForm?.title || 'Feedback Form' }}</div>
+                <div class="preview-test">{{ eventForm.title_name || 'Untitled Event' }}</div>
+
+                <q-separator class="preview-separator" />
+
+                <template v-if="feedbackForm">
+                  <div v-if="feedbackForm.description" class="preview-form-desc">
+                    {{ feedbackForm.description }}
+                  </div>
+
+                  <div v-for="(section, si) in feedbackForm.sections" :key="si" class="preview-section">
+                    <div v-if="section.title" class="preview-form-title">{{ section.title }}</div>
+                    <div v-if="section.description" class="preview-form-desc">{{ section.description }}</div>
+
+                    <template v-for="(item, ii) in section.items" :key="ii">
+                      <div v-if="item.type === 'title_description'" class="preview-block">
+                        <div class="preview-form-title">{{ item.title }}</div>
+                        <div v-if="item.description" class="preview-form-desc">{{ item.description }}</div>
+                      </div>
+
+                      <div v-else class="preview-question">
+                        <div class="preview-question-text">
+                          {{ item.question }}<span v-if="item.is_required" class="text-red"> *</span>
+                        </div>
+                        <div v-if="item.question_type === 'paragraph'" class="preview-answer-line">Long answer text
+                        </div>
+                        <div v-else-if="item.question_type === 'rating'" class="preview-options">
+                          Rating: 1 to {{ item.rating_scale }}
+                        </div>
+
+                        <!-- multiple choice grid -->
+                        <div v-else-if="item.question_type === 'multiple_choice_grid'" class="preview-grid-wrap">
+                          <table class="preview-grid">
+                            <thead>
+                              <tr>
+                                <th></th>
+                                <th v-for="(col, ci) in item.columns" :key="ci">{{ col.column_text }}</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              <tr v-for="(row, ri) in item.rows" :key="ri">
+                                <td class="preview-grid-row">{{ row.row_text }}</td>
+                                <td v-for="(col, ci) in item.columns" :key="ci">
+                                  <q-icon name="radio_button_unchecked" size="16px" color="grey-6" />
+                                </td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+
+                        <!-- radio = Multiple choice, checkbox = Checkboxes -->
+                        <div v-else class="preview-choice-list">
+                          <div v-for="(opt, oi) in item.options" :key="oi" class="preview-choice">
+                            <q-icon
+                              :name="item.question_type === 'checkbox' ? 'check_box_outline_blank' : 'radio_button_unchecked'"
+                              size="16px" color="grey-6" />
+                            <span>{{ opt.option_text }}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </template>
+                  </div>
+                </template>
+
+                <div v-else class="preview-empty">
+                  <q-icon name="description" size="28px" />
+                  <span>No form yet. Click "Create Form" to build the feedback.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </q-card-section>
+
+        <q-card-actions align="right" class="dialog-actions">
+          <q-btn unelevated no-caps label="Done" class="save-dialog-btn" v-close-popup />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+    <!-- FEEDBACK FORM BUILDER -->
+    <GoogleFeedbackBuilderDialog v-model="showFeedbackDialog" :event-title="eventForm.title_name || ''"
+      :initial-form="feedbackForm" @save="onSaveFeedback" />
   </q-page>
 </template>
 
@@ -1051,7 +1201,7 @@ import EventTwoColumnLayout from "components/events/EventTwoColumnLayout.vue";
 import EventDialogHeader from "components/events/EventDialogHeader.vue";
 import LabeledField from "components/events/LabeledField.vue";
 import GoogleFormBuilderDialog from "components/events/GoogleFormBuilderDialog.vue";
-
+import GoogleFeedbackBuilderDialog from "src/components/events/GoogleFeedbackBuilderDialog.vue";
 import { useModeStore } from "src/stores/library/event/modeStore";
 import { useTitleStore } from "src/stores/library/event/titleStore";
 import { useVenueStore } from "src/stores/library/event/venueStore";
@@ -1075,6 +1225,7 @@ export default defineComponent({
     EventDialogHeader,
     LabeledField,
     GoogleFormBuilderDialog,
+    GoogleFeedbackBuilderDialog
   },
 
   setup() {
@@ -2467,7 +2618,41 @@ export default defineComponent({
         }
       }
     );
+    // ---------- Feedback ----------
+    const showFeedbackSetupDialog = ref(false);   // ← bago
+    const showFeedbackDialog = ref(false);
+    const feedbackForm = ref(null);
+    function openFeedbackDialog() {
+      if (!requireEventTitle()) return;
+      showFeedbackSetupDialog.value = true;
+    }
+    const feedbackSummary = computed(() => {
+      if (!feedbackForm.value) return "";
 
+      const sections = feedbackForm.value.sections;
+      const questions = sections.flatMap((s) => s.items.filter((i) => i.type === "question"));
+      const open = questions.filter((q) => q.is_open).length;
+
+      return `${sections.length} section(s), ${questions.length} question(s), ${open} open`;
+    });
+
+    function openFeedbackBuilder() {
+      if (!requireEventTitle()) return;
+      showFeedbackDialog.value = true;
+    }
+    function onSaveFeedback(form) {
+      feedbackForm.value = form;
+
+      Notify.create({
+        type: "positive",
+        message: `"${form.title}" feedback form saved.`,
+        position: "top",
+      });
+    }
+
+    function removeFeedback() {
+      feedbackForm.value = null;
+    }
 
     // =========================================================
     // RETURN
@@ -2637,6 +2822,16 @@ export default defineComponent({
       builderTakenTitles,
       openFormBuilder,
       onSaveGoogleForm,
+
+      // feedback
+      showFeedbackSetupDialog,   // ← bago
+      openFeedbackDialog,        // ← bago
+      showFeedbackDialog,
+      feedbackForm,
+      feedbackSummary,
+      openFeedbackBuilder,
+      onSaveFeedback,
+      removeFeedback,
     };
   },
 });
@@ -4192,6 +4387,48 @@ export default defineComponent({
   font-size: 11px;
 }
 
+.preview-choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.preview-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #555555;
+  font-size: 12px;
+}
+
+.preview-grid-wrap {
+  margin-top: 8px;
+  overflow-x: auto;
+}
+
+.preview-grid {
+  border-collapse: collapse;
+  font-size: 12px;
+  color: #555555;
+}
+
+.preview-grid th,
+.preview-grid td {
+  padding: 4px 12px;
+  text-align: center;
+}
+
+.preview-grid th {
+  font-weight: 600;
+  color: #222222;
+}
+
+.preview-grid-row {
+  text-align: left !important;
+  color: #222222;
+}
+
 .preview-empty {
   display: flex;
   flex-direction: column;
@@ -4227,5 +4464,13 @@ export default defineComponent({
 .copy-pre-btn {
   color: #555555;
   font-size: 11px;
+}
+
+.preview-section {
+  margin-top: 16px;
+}
+
+.preview-block {
+  margin-top: 14px;
 }
 </style>
